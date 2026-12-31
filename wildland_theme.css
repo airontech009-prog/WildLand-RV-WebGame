@@ -1,0 +1,26 @@
+html[data-wildland-theme="aero"]{--glass-rgb:28,66,105;--glass-light:113,175,222;--theme-accent:#9bdcff;--theme-line:#a8dafa}
+html[data-wildland-theme="silver"]{--glass-rgb:62,73,84;--glass-light:152,169,182;--theme-accent:#e3f3ff;--theme-line:#d1e0e9}
+html[data-wildland-theme="violet"]{--glass-rgb:65,38,96;--glass-light:154,112,205;--theme-accent:#d7b5ff;--theme-line:#c6a5ef}
+html[data-wildland-theme="emerald"]{--glass-rgb:22,72,61;--glass-light:83,161,133;--theme-accent:#9ce6c6;--theme-line:#94dbbc}
+html[data-wildland-theme="amber"]{--glass-rgb:91,55,24;--glass-light:188,132,66;--theme-accent:#ffd292;--theme-line:#e8bd83}
+html[data-wildland-theme="graphite"]{--glass-rgb:36,40,49;--glass-light:91,99,117;--theme-accent:#bfcce8;--theme-line:#a7b4d0}
+html[data-wildland-theme]:not([data-wildland-theme="classic"]){
+ --accent:var(--theme-accent);--gold:var(--theme-accent);--line:var(--theme-line);
+ --glass:rgba(var(--glass-rgb),.85);--ink:#f6f8ff;--muted:#d1deeb;
+}
+html[data-wildland-theme]:not([data-wildland-theme="classic"]) .panel,
+html[data-wildland-theme]:not([data-wildland-theme="classic"]) .modal-overlay .modal{
+ background:linear-gradient(155deg,rgba(var(--glass-light),.88),rgba(var(--glass-rgb),.94) 42%,rgba(var(--glass-rgb),.91))!important;
+ border:1px solid var(--theme-line)!important;box-shadow:inset 0 1px 0 #ffffff9c,0 16px 48px #0007!important;
+ backdrop-filter:blur(22px) saturate(1.35);
+}
+html[data-wildland-theme]:not([data-wildland-theme="classic"]) .btn,
+html[data-wildland-theme]:not([data-wildland-theme="classic"]) .action-button,
+html[data-wildland-theme]:not([data-wildland-theme="classic"]) .menu-item{
+ background:linear-gradient(180deg,#ffffff35,rgba(var(--glass-light),.28) 49%,rgba(var(--glass-rgb),.68) 51%,rgba(var(--glass-light),.42));
+ border-color:var(--theme-line);color:#f7faff;text-shadow:0 1px 3px #0008;
+ box-shadow:inset 0 1px 0 #ffffff65;
+}
+html[data-wildland-theme]:not([data-wildland-theme="classic"]) .btn.primary,
+html[data-wildland-theme]:not([data-wildland-theme="classic"]) .action-button.primary{color:#fff;background:linear-gradient(180deg,rgba(var(--glass-light),1),rgba(var(--glass-rgb),1))}
+[data-theme-select]{padding:8px 12px;border-radius:7px;max-width:55%;background:#24332f;color:#fff;border:1px solid #9faeaa}
