@@ -1,0 +1,2169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+      content="width=device-width, initial-scale=1.0">
+
+<title>WILDLAND RV | FREE WORLD</title>
+
+<style type="text/css"></style>
+
+<style>
+
+/* ==========================================
+   GLOBAL STYLES
+========================================== */
+
+:root {
+    --gold: #edbd76;
+    --orange: #d97948;
+    --white: #ffffff;
+    --glass: rgba(20, 18, 15, 0.76);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    background: #000;
+    color: white;
+    font-family: "Barlow Condensed", Arial, sans-serif;
+    user-select: none;
+}
+
+button, input, select {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+    color: inherit;
+}
+
+.screen {
+    position: fixed;
+    inset: 0;
+    display: none;
+    overflow: hidden;
+    background: #000;
+}
+
+.screen.active {
+    display: flex;
+}
+
+.screen.entering {
+    animation: screenFade 1s ease both;
+}
+
+@keyframes screenFade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.background {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+
+.vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(
+            ellipse at center,
+            transparent 38%,
+            rgba(0,0,0,.58) 100%
+        );
+}
+
+#transition {
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    background: black;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .65s ease;
+}
+
+#transition.visible {
+    opacity: 1;
+    pointer-events: all;
+}
+
+/* ==========================================
+   SKIP INTRO
+========================================== */
+
+#skipIntro {
+    position: fixed;
+    bottom: 35px;
+    right: 40px;
+    z-index: 90;
+    border: none;
+    background: transparent;
+    color: rgba(255,255,255,.8);
+    letter-spacing: 2px;
+    font-size: 17px;
+    transition: .3s;
+}
+
+#skipIntro:hover {
+    color: var(--gold);
+}
+
+.key {
+    display: inline-block;
+    border: 1px solid rgba(255,255,255,.7);
+    padding: 3px 8px;
+    margin-right: 7px;
+    border-radius: 4px;
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+}
+
+/* ==========================================
+   SCREEN 1 - STUDIO INTRO
+========================================== */
+
+#studio {
+    justify-content: center;
+    align-items: center;
+    background:
+        radial-gradient(circle, #181715, #000 65%);
+}
+
+.studio-content {
+    text-align: center;
+    animation: studioAnimation 4.5s ease both;
+}
+
+.studio-logo {
+    display: block;
+    width: min(420px, 70vw, 65vh);
+    height: auto;
+    margin: 0 auto;
+    filter: drop-shadow(0 0 22px rgba(255,255,255,.18));
+}
+
+@keyframes studioAnimation {
+    0% {
+        opacity: 0;
+        transform: scale(.85);
+        filter: blur(12px);
+    }
+
+    25%, 75% {
+        opacity: 1;
+        transform: scale(1);
+        filter: blur(0);
+    }
+
+    100% {
+        opacity: 0;
+        transform: scale(1.06);
+    }
+}
+
+/* ==========================================
+   SCREEN 2 - CINEMATIC INTRO
+========================================== */
+
+#cinematic {
+    align-items: center;
+    justify-content: center;
+}
+
+.cinematic-bg {
+    background-image: url("cinematic.jpeg");
+    background-position: right center;
+    background-size: cover;
+    transform-origin: right center;
+    animation: cinematicZoom 16s ease-out forwards;
+    filter: brightness(.4) saturate(1.15);
+}
+
+@keyframes cinematicZoom {
+    from {
+        transform: scale(1.55);
+    }
+
+    to {
+        transform: scale(1.46);
+    }
+}
+
+.cinema-overlay {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(
+            to top,
+            rgba(0,0,0,.7),
+            transparent 55%
+        );
+}
+
+.cinema-bar {
+    position: absolute;
+    width: 100%;
+    height: 10vh;
+    background: #000;
+    z-index: 5;
+}
+
+.cinema-bar.top {
+    top: 0;
+}
+
+.cinema-bar.bottom {
+    bottom: 0;
+}
+
+.cinematic-text {
+    position: absolute;
+    z-index: 6;
+    inset: 0;
+    margin: auto;
+    width: min(900px, 88%);
+    height: fit-content;
+    text-align: center;
+    font-family: "Montserrat", sans-serif;
+    font-size: clamp(14px, min(2vw, 4vh), 28px);
+    font-weight: 600;
+    letter-spacing: .5px;
+    line-height: 1.65;
+    text-shadow: 0 2px 12px black;
+    opacity: 0;
+}
+
+.cinematic-text.play {
+    animation: cinematicText 15s linear both;
+}
+
+@keyframes cinematicText {
+    0% {
+        opacity: 0;
+        transform: translateY(18px);
+    }
+
+    6%, 95% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+
+    100% {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+}
+
+/* ==========================================
+   FLOATING PARTICLES
+========================================== */
+
+.particles {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.particle {
+    position: absolute;
+    width: 3px;
+    height: 3px;
+    background: #ffdc92;
+    border-radius: 50%;
+    box-shadow: 0 0 7px #ffb84d;
+    animation: particleFloat linear infinite;
+}
+
+@keyframes particleFloat {
+    0% {
+        opacity: 0;
+        transform: translate(0, 0);
+    }
+
+    25% {
+        opacity: .8;
+    }
+
+    80% {
+        opacity: .45;
+    }
+
+    100% {
+        opacity: 0;
+        transform: translate(90px, -220px);
+    }
+}
+
+/* ==========================================
+   GAME LOGO
+========================================== */
+
+.game-logo {
+    display: inline-block;
+    text-align: center;
+    position: relative;
+}
+
+.game-logo img {
+    display: block;
+    width: 4.7em;
+    max-width: 100%;
+    height: auto;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,.5));
+}
+
+/* ==========================================
+   SCREEN 3 - TITLE SCREEN
+========================================== */
+
+#titleScreen {
+    align-items: center;
+    justify-content: center;
+}
+
+.title-bg {
+    background-image: url("images/loading.jpg");
+    background-position: right center;
+    transform-origin: right center;
+    transform: scale(1.55);
+    filter: brightness(.48);
+    animation: titleZoom 20s ease-in-out infinite alternate;
+}
+
+@keyframes titleZoom {
+    from {
+        transform: scale(1.55);
+    }
+
+    to {
+        transform: scale(1.66);
+    }
+}
+
+.title-container {
+    position: relative;
+    z-index: 5;
+    text-align: center;
+    animation: revealLogo 2s ease both;
+}
+
+.title-container .game-logo {
+    font-size: clamp(53px, 10vw, 145px);
+}
+
+@keyframes revealLogo {
+    from {
+        opacity: 0;
+        transform: scale(1.2);
+        filter: blur(15px);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
+        filter: blur(0);
+    }
+}
+
+.press-start {
+    position: absolute;
+    bottom: 13%;
+    z-index: 5;
+    border: none;
+    background: transparent;
+    font-size: clamp(18px, 2vw, 28px);
+    letter-spacing: 4px;
+    animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: .4;
+    }
+
+    50% {
+        opacity: 1;
+    }
+}
+
+.version {
+    position: absolute;
+    bottom: 22px;
+    left: 28px;
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: #ffffff80;
+    z-index: 5;
+}
+
+/* ==========================================
+   SCREEN 4 - MAIN MENU
+========================================== */
+
+#mainMenu {
+    align-items: center;
+}
+
+.menu-bg {
+    background-image: url("cinematic.jpeg");
+    background-size: 100% 100%;
+    background-position: center;
+}
+
+.menu-panel {
+    position: absolute;
+    left: 5.15%;
+    top: 0;
+    bottom: 0;
+    width: 25.3%;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+
+    background:
+        linear-gradient(
+            160deg,
+            rgba(29,25,20,.96),
+            rgba(18,17,13,.97)
+        );
+
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+
+    border-left: 1px solid #ffffff38;
+    border-right: 1px solid #ffffff38;
+
+    box-shadow: 0 0 35px #0004;
+    z-index: 10;
+
+    animation: panelSlide .8s ease both;
+}
+
+@keyframes panelSlide {
+    from {
+        opacity: 0;
+        transform: translateX(-60px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+.menu-logo {
+    font-size: clamp(28px, 3.65vw, 75px);
+    margin-bottom: 10vh;
+}
+
+.menu-options {
+    width: 86%;
+}
+
+.menu-item {
+    position: relative;
+    width: 100%;
+    display: block;
+
+    text-align: left;
+    padding: 1.75vh 16px;
+
+    border: 0;
+    background: transparent;
+
+    font-size: clamp(17px, 1.65vw, 31px);
+    font-weight: 600;
+    line-height: 1.05;
+    color: #fff;
+
+    transition:
+        background .18s,
+        color .18s,
+        transform .18s;
+}
+
+.menu-item::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 5%;
+    width: 90%;
+    height: 1px;
+    background: #ffffff36;
+}
+
+.menu-item.selected,
+.menu-item:hover,
+.menu-item:focus-visible {
+    background: white;
+    color: #111;
+    transform: translateX(4px);
+    outline: none;
+}
+
+.menu-description {
+    display: block;
+    margin-top: 5px;
+    font-size: .68em;
+    font-weight: 500;
+}
+
+.menu-footer {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    padding: 15px 30px;
+    z-index: 12;
+
+    display: flex;
+    gap: 24px;
+
+    background: linear-gradient(
+        to right,
+        transparent,
+        rgba(0,0,0,.92) 15%
+    );
+
+    font-size: 17px;
+}
+
+.menu-footer span {
+    display: flex;
+    align-items: center;
+}
+
+/* ==========================================
+   SCREEN 5 - LOADING SCREEN
+========================================== */
+
+#loadingScreen {
+    align-items: center;
+}
+
+.loading-bg {
+    background-image: url("loading.jpeg");
+    background-size: 100% 100%;
+    background-position: center;
+}
+
+.loading-panel {
+    position: absolute;
+    left: 5%;
+    top: 15%;
+    width: 28.3%;
+    height: 70%;
+    z-index: 8;
+
+    background:
+        linear-gradient(
+            150deg,
+            rgba(36,33,27,.99),
+            rgba(24,24,22,.99)
+        );
+
+    border: 2px solid #ffffff35;
+    border-radius: 17px;
+    box-shadow: 0 15px 50px #0006;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+
+    padding: 2.5vw;
+
+    animation: loadingPanelIn .8s ease both;
+}
+
+@keyframes loadingPanelIn {
+    from {
+        opacity: 0;
+        transform: translateY(25px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.postcard {
+    width: 100%;
+    aspect-ratio: 1.42;
+    flex-shrink: 1;
+    min-height: 0;
+
+    background-image: url("loading.jpeg");
+
+    /* Uses the top-left postcard artwork of the chapter image */
+
+    background-size: 470% 375%;
+    background-position: 8% 30%;
+
+    border: 4px solid #f2dfb9;
+    border-radius: 8px;
+    box-shadow: 0 5px 20px #0006;
+}
+
+.chapter-title {
+    font-size: clamp(23px, 3vw, 58px);
+    font-weight: 700;
+    line-height: 1.03;
+    margin-top: 2vh;
+}
+
+.loading-line {
+    position: relative;
+    width: 100%;
+    height: 3px;
+    flex-shrink: 0;
+    margin: 2.3vh 0;
+    background: #ffffff30;
+    overflow: hidden;
+}
+
+.loading-line-fill {
+    width: 0%;
+    height: 100%;
+    background: var(--gold);
+    box-shadow: 0 0 10px var(--gold);
+    transition: width .2s linear;
+}
+
+.driving-tip {
+    font-size: clamp(15px, 1.65vw, 27px);
+    font-weight: 400;
+    line-height: 1.2;
+}
+
+.driving-tip strong {
+    font-weight: 700;
+}
+
+.loading-status {
+    position: absolute;
+    z-index: 10;
+    bottom: 0;
+    right: 0;
+
+    text-align: right;
+    padding: 30px 40px;
+    min-width: 25%;
+    min-height: 15%;
+
+    background: linear-gradient(
+        135deg,
+        transparent 5%,
+        rgba(10,10,10,.96) 65%
+    );
+}
+
+.spinner {
+    width: 36px;
+    height: 36px;
+    margin-left: auto;
+    margin-bottom: 10px;
+    border: 4px dotted #ffffff45;
+    border-top-color: white;
+    border-right-color: white;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.loading-text {
+    font-size: clamp(20px, 1.8vw, 32px);
+    font-weight: 700;
+    text-shadow: 0 2px 6px black;
+}
+
+/* ==========================================
+   SCREEN 6 - GAME READY
+========================================== */
+
+#gameReady {
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+}
+
+.ready-bg {
+    background-image: url("loading.jpeg");
+    background-position: right center;
+    transform: scale(1.55);
+    transform-origin: right center;
+    filter: brightness(.15);
+}
+
+.ready-content {
+    z-index: 4;
+    animation: revealLogo 1.5s ease both;
+}
+
+.ready-content h3 {
+    font-family: "Montserrat", sans-serif;
+    font-size: 18px;
+    letter-spacing: 10px;
+    color: var(--gold);
+}
+
+.ready-content h1 {
+    font-size: clamp(55px, 9vw, 140px);
+    font-weight: 800;
+    line-height: 1.15;
+}
+
+.ready-content p {
+    font-size: 24px;
+    letter-spacing: 3px;
+    margin-bottom: 35px;
+}
+
+/* ==========================================
+   SETTINGS AND DIALOGS
+========================================== */
+
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: none;
+    justify-content: center;
+    align-items: center;
+    background: rgba(0,0,0,.65);
+    backdrop-filter: blur(12px);
+}
+
+.modal-overlay.open {
+    display: flex;
+}
+
+.modal {
+    width: min(90%, 520px);
+    background: rgba(24,23,20,.98);
+    border: 1px solid #ffffff40;
+    border-radius: 12px;
+    padding: 35px;
+    box-shadow: 0 20px 70px #0008;
+    animation: loadingPanelIn .3s ease both;
+}
+
+.modal h2 {
+    font-size: 40px;
+    margin-bottom: 25px;
+    color: var(--gold);
+}
+
+.modal p {
+    font-size: 21px;
+    margin-bottom: 24px;
+}
+
+.setting-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+
+    padding: 18px 0;
+    border-bottom: 1px solid #ffffff25;
+    font-size: 21px;
+}
+
+.setting-row input[type="range"] {
+    width: 45%;
+    accent-color: var(--gold);
+}
+
+.setting-row input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--gold);
+}
+
+.action-button {
+    border: 1px solid #ffffff60;
+    background: transparent;
+    padding: 12px 26px;
+    font-weight: 600;
+    font-size: 19px;
+    letter-spacing: 1px;
+    transition: .2s;
+}
+
+.action-button:hover,
+.action-button:focus-visible {
+    color: #111;
+    background: white;
+}
+
+.action-button.primary {
+    background: var(--gold);
+    color: #111;
+    border-color: var(--gold);
+}
+
+.modal-actions {
+    display: flex;
+    gap: 15px;
+    margin-top: 25px;
+}
+
+.save-slot {
+    width: 100%;
+    text-align: left;
+    border: 1px solid #ffffff40;
+    background: #ffffff08;
+    padding: 20px;
+    font-size: 23px;
+    transition: .2s;
+}
+
+.save-slot:hover {
+    background: white;
+    color: #111;
+}
+
+.save-slot small {
+    display: block;
+    margin-top: 6px;
+    font-size: 16px;
+    opacity: .75;
+}
+
+/* ==========================================
+   RESPONSIVE
+========================================== */
+
+@media (max-width: 850px) {
+
+    .menu-panel {
+        left: 0;
+        width: 42%;
+        min-width: 245px;
+    }
+
+    .menu-logo {
+        font-size: clamp(30px, 5vw, 48px);
+        margin-bottom: 6vh;
+    }
+
+    .menu-item {
+        padding: 13px;
+    }
+
+    .loading-panel {
+        left: 4%;
+        width: 42%;
+        height: auto;
+        min-height: 65%;
+        padding: 22px;
+    }
+
+    .postcard {
+        max-height: 180px;
+    }
+
+    .menu-footer {
+        font-size: 14px;
+        gap: 12px;
+        padding: 12px;
+    }
+
+    .loading-status {
+        padding: 20px;
+    }
+}
+
+@media (max-width: 550px) and (orientation: portrait) {
+
+    .menu-bg,
+    .loading-bg {
+        background-size: cover;
+        background-position: 70% center;
+    }
+
+    .menu-panel {
+        width: 78%;
+        min-width: 0;
+        left: 0;
+    }
+
+    .menu-logo {
+        font-size: 39px;
+    }
+
+    .menu-footer {
+        display: none;
+    }
+
+    .loading-panel {
+        width: 84%;
+        height: auto;
+        min-height: 0;
+        top: 14%;
+        left: 8%;
+        padding: 25px;
+    }
+
+    .chapter-title {
+        font-size: 36px;
+    }
+
+    .driving-tip {
+        font-size: 20px;
+    }
+
+    .title-container .game-logo {
+        font-size: 13vw;
+    }
+
+    .press-start {
+        font-size: 16px;
+        letter-spacing: 2px;
+    }
+}
+
+@media (max-height: 500px) {
+
+    .menu-logo {
+        margin-bottom: 4vh;
+        font-size: 30px;
+    }
+
+    .menu-item {
+        padding: 8px 12px;
+        font-size: 17px;
+    }
+
+    .loading-panel {
+        top: 5%;
+        height: 90%;
+        min-height: 0;
+        padding: 15px;
+    }
+
+    .postcard {
+        max-height: 42%;
+    }
+
+    .chapter-title {
+        font-size: 24px;
+        margin-top: 8px;
+    }
+
+    .driving-tip {
+        font-size: 15px;
+    }
+
+    .loading-line {
+        margin: 10px 0;
+    }
+}
+
+</style>
+<link rel="stylesheet" href="wildland_theme.css">
+<script src="wildland_theme.js"></script>
+<script src="wildland_audio.js"></script>
+</head>
+
+<body>
+
+<!-- BLACK SCREEN TRANSITION -->
+
+<div id="transition"></div>
+
+<!-- SKIP INTRO -->
+
+<button id="skipIntro">
+    <span class="key">ESC</span>
+    SKIP INTRO
+</button>
+
+<!-- ========================================
+     STUDIO INTRO
+========================================= -->
+
+<section id="studio" class="screen active">
+
+    <div class="studio-content">
+
+        <img class="studio-logo" alt="AirOn Studio"
+             src="studio-logo.png">
+
+    </div>
+
+</section>
+
+<!-- ========================================
+     CINEMATIC INTRO
+========================================= -->
+
+<section id="cinematic" class="screen">
+
+    <div class="background cinematic-bg"></div>
+
+    <div class="cinema-overlay"></div>
+
+    <div class="particles"></div>
+
+    <div class="cinema-bar top"></div>
+
+    <div class="cinema-bar bottom"></div>
+
+    <div id="cinematicText" class="cinematic-text">
+        This web video game was announced as being created with ChatGPT Astra 6.3. Despite my best efforts, I could not make it happen. Instead, I built this game entirely in Codex with ChatGPT 5.6 Luna Extra High. I am truly sorry that it was not delivered as announced. Thank you for your understanding. Now, enjoy the journey.
+    </div>
+
+    <div class="vignette"></div>
+
+</section>
+
+<!-- ========================================
+     TITLE SCREEN
+========================================= -->
+
+<section id="titleScreen" class="screen">
+
+    <div class="background title-bg"></div>
+
+    <div class="vignette"></div>
+
+    <div class="particles"></div>
+
+    <div class="title-container">
+
+        <div class="game-logo"></div>
+
+    </div>
+
+    <button id="pressStart" class="press-start">
+        PRESS ENTER TO START
+    </button>
+
+    <div class="version">
+        VERSION 1.0.0
+    </div>
+
+</section>
+
+<!-- ========================================
+     MAIN MENU
+========================================= -->
+
+<section id="mainMenu" class="screen">
+
+    <div class="background menu-bg"></div>
+
+    <div class="vignette"></div>
+
+    <div class="particles"></div>
+
+    <div class="menu-panel">
+
+        <div class="game-logo menu-logo"></div>
+
+        <nav class="menu-options">
+
+            <button class="menu-item selected"
+                    data-action="continue">
+
+                CONTINUE
+
+                <span class="menu-description">
+                    CHAPTER 1: SUNSET RIDGE - 42%
+                </span>
+
+            </button>
+
+            <button class="menu-item"
+                    data-action="new">
+
+                NEW GAME
+
+            </button>
+
+            <button class="menu-item"
+                    data-action="load">
+
+                LOAD GAME
+
+            </button>
+
+            <button class="menu-item" data-action="multiplayer">
+                MULTIPLAYER
+                <span class="menu-description">HOST OR JOIN A CREW</span>
+            </button>
+
+            <button class="menu-item"
+                    data-action="settings">
+
+                SETTINGS
+
+            </button>
+
+            <button class="menu-item"
+                    data-action="quit">
+
+                QUIT
+
+            </button>
+
+        </nav>
+
+    </div>
+
+    <div class="menu-footer">
+
+        <span>
+            <span class="key">ENTER</span>
+            Select
+        </span>
+
+        <span>
+            <span class="key">ESC</span>
+            Back
+        </span>
+
+    </div>
+
+</section>
+
+<!-- ========================================
+     LOADING SCREEN
+========================================= -->
+
+<section id="loadingScreen" class="screen">
+
+    <div class="background loading-bg"></div>
+
+    <div class="vignette"></div>
+
+    <div class="particles"></div>
+
+    <div class="loading-panel">
+
+        <div class="postcard"></div>
+
+        <h1 class="chapter-title">
+            CHAPTER 1:<br>
+            SUNSET RIDGE
+        </h1>
+
+        <div class="loading-line">
+
+            <div id="progressBar"
+                 class="loading-line-fill">
+            </div>
+
+        </div>
+
+        <div class="driving-tip">
+
+            <strong>Tip:</strong>
+
+            <span id="tipText">
+                Keep an eye on engine temperature
+                and fuel reserves on steep mountain grades.
+            </span>
+
+        </div>
+
+    </div>
+
+    <div class="loading-status">
+
+        <div class="spinner"></div>
+
+        <div class="loading-text">
+
+            LOADING WORLD...
+
+            <span id="loadingPercent">0%</span>
+
+        </div>
+
+    </div>
+
+</section>
+
+<!-- ========================================
+     CHAPTER READY SCREEN
+========================================= -->
+
+<section id="gameReady" class="screen">
+
+    <div class="background ready-bg"></div>
+
+    <div class="vignette"></div>
+
+    <div class="particles"></div>
+
+    <div class="ready-content">
+
+        <h3>CHAPTER 01</h3>
+
+        <h1>SUNSET RIDGE</h1>
+
+        <p>THE JOURNEY BEGINS</p>
+
+        <button class="action-button"
+                id="returnMenu">
+
+            RETURN TO MENU
+
+        </button>
+
+    </div>
+
+</section>
+
+<!-- ========================================
+     SETTINGS MENU
+========================================= -->
+
+<div id="settingsModal" class="modal-overlay">
+
+    <div class="modal">
+
+        <h2>SETTINGS</h2>
+
+        <div class="setting-row">
+
+            <label for="volume">Master Volume</label>
+
+            <input type="range"
+                   id="volume"
+                   min="0"
+                   max="100"
+                   value="50">
+
+        </div>
+
+        <div class="setting-row">
+            <label for="musicEnabled">Menu music</label>
+            <input type="checkbox" id="musicEnabled" checked>
+        </div>
+        <div class="setting-row">
+
+            <label for="soundEnabled">Sound Effects</label>
+
+            <input type="checkbox"
+                   id="soundEnabled"
+                   checked>
+
+        </div>
+
+        <div class="setting-row">
+
+            <label for="particleEnabled">
+                Floating Particles
+            </label>
+
+            <input type="checkbox"
+                   id="particleEnabled"
+                   checked>
+
+        </div>
+
+        <div class="setting-row">
+
+            <span>Display Mode</span>
+
+            <button class="action-button"
+                    id="fullscreenBtn">
+
+                FULLSCREEN
+
+            </button>
+
+        </div>
+
+        <div class="modal-actions">
+
+            <button class="action-button primary"
+                    id="saveSettings">
+
+                APPLY
+
+            </button>
+
+            <button class="action-button close-modal">
+
+                BACK
+
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- ========================================
+     LOAD GAME MENU
+========================================= -->
+
+<div id="loadModal" class="modal-overlay">
+
+    <div class="modal">
+
+        <h2>LOAD GAME</h2>
+
+        <button id="saveSlot" class="save-slot">
+
+            CHAPTER 1: SUNSET RIDGE
+
+            <small>
+                Demo Save Slot 01 - 42% Complete
+            </small>
+
+        </button>
+
+        <div class="modal-actions">
+
+            <button class="action-button close-modal">
+
+                BACK
+
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+<!-- ========================================
+     CONFIRMATION DIALOG
+========================================= -->
+
+<div id="confirmModal" class="modal-overlay">
+
+    <div class="modal">
+
+        <h2 id="confirmTitle">NEW GAME</h2>
+
+        <p id="confirmMessage">
+            Start a new journey?
+        </p>
+
+        <div class="modal-actions">
+
+            <button class="action-button primary"
+                    id="confirmYes">
+
+                YES
+
+            </button>
+
+            <button class="action-button close-modal">
+
+                CANCEL
+
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+
+/* ==========================================
+   GAME STATE
+========================================== */
+
+const $ = id => document.getElementById(id);
+
+let currentScreen = "studio";
+let selectedIndex = 0;
+let transitioning = false;
+let activeModal = null;
+let confirmationAction = null;
+
+let introTimers = [];
+let loadingTimer = null;
+let tipTimer = null;
+
+let audioContext = null;
+
+let settings = {
+    volume: 50,
+    music: true,
+    sound: true,
+    particles: true
+};
+
+try {
+
+    const savedSettings =
+        localStorage.getItem("wildlandRvSettings");
+
+    if (savedSettings) {
+
+        settings = {
+            ...settings,
+            ...JSON.parse(savedSettings)
+        };
+
+    }
+
+} catch (error) {
+
+    console.log("Using default settings.");
+
+}
+
+const menuItems = Array.from(
+    document.querySelectorAll(".menu-item")
+);
+
+/* ==========================================
+   CREATE RETRO GAME LOGO
+========================================== */
+
+const logoHTML = `
+    <img alt="Wildland RV - Free World"
+         src="title-logo.png">
+`;
+
+document.querySelectorAll(".game-logo")
+    .forEach(logo => {
+
+        logo.innerHTML = logoHTML;
+
+    });
+
+/* ==========================================
+   SOUND SYSTEM
+========================================== */
+
+function initializeAudio() {
+    WildlandAudio.setMenuVolume(settings.music ? settings.volume / 100 : 0);
+    WildlandAudio.start('menu');
+}
+document.addEventListener('pointerdown', initializeAudio, true);
+document.addEventListener('keydown', initializeAudio, true);
+function playSound(type = 'hover') {
+    if (settings.sound) WildlandAudio.ui(type);
+}
+
+/* ==========================================
+   SCREEN TRANSITIONS
+========================================== */
+
+function showScreen(id, callback) {
+
+    if (transitioning) return;
+
+    transitioning = true;
+
+    $("transition").classList.add("visible");
+
+    setTimeout(() => {
+
+        document.querySelectorAll(".screen")
+            .forEach(screen => {
+
+                screen.classList.remove(
+                    "active",
+                    "entering"
+                );
+
+            });
+
+        const nextScreen = $(id);
+
+        nextScreen.classList.add("active", "entering");
+
+        currentScreen = id;
+
+        $("skipIntro").style.display =
+            ["studio", "cinematic"].includes(id)
+                ? "block"
+                : "none";
+
+        $("transition").classList.remove("visible");
+
+        transitioning = false;
+
+        if (callback) callback();
+
+    }, 650);
+
+}
+
+/* ==========================================
+   INTRO SEQUENCE
+========================================== */
+
+function scheduleIntro(callback, delay) {
+
+    const timer = setTimeout(callback, delay);
+
+    introTimers.push(timer);
+
+}
+
+function clearIntroTimers() {
+
+    introTimers.forEach(timer => clearTimeout(timer));
+
+    introTimers = [];
+
+}
+
+function playIntro() {
+
+    clearIntroTimers();
+
+    scheduleIntro(() => {
+
+        showScreen("cinematic", () => {
+
+            const introText = "This web video game was announced as being created with ChatGPT Astra 6.3. Despite my best efforts, I could not make it happen. Instead, I built this game entirely in Codex with ChatGPT 5.6 Luna Extra High. I am truly sorry that it was not delivered as announced. Thank you for your understanding. Now, enjoy the journey.";
+
+            // How long the message stays before the title (milliseconds)
+            const introDuration = 15000;
+
+            playCinematicText(introText);
+
+            scheduleIntro(() => {
+                showScreen("titleScreen");
+            }, introDuration);
+
+        });
+
+    }, 4500);
+
+}
+
+function playCinematicText(text) {
+
+    const element = $("cinematicText");
+
+    element.classList.remove("play");
+
+    void element.offsetWidth;
+
+    element.textContent = text;
+
+    element.classList.add("play");
+
+}
+
+function skipIntro() {
+
+    if (transitioning) return;
+
+    clearIntroTimers();
+
+    playSound("select");
+
+    showScreen("titleScreen");
+
+}
+
+$("skipIntro").addEventListener("click", skipIntro);
+
+$("pressStart").addEventListener("click", () => {
+
+    playSound("select");
+
+    showScreen("mainMenu");
+
+});
+
+/* ==========================================
+   PARTICLE SYSTEM
+========================================== */
+
+function createParticles() {
+
+    document.querySelectorAll(".particles")
+        .forEach(container => {
+
+            for (let i = 0; i < 45; i++) {
+
+                const particle =
+                    document.createElement("div");
+
+                particle.className = "particle";
+
+                particle.style.left =
+                    Math.random() * 100 + "%";
+
+                particle.style.top =
+                    Math.random() * 110 + "%";
+
+                const size = Math.random() * 3 + 1;
+
+                particle.style.width = size + "px";
+                particle.style.height = size + "px";
+
+                particle.style.animationDuration =
+                    Math.random() * 8 + 5 + "s";
+
+                particle.style.animationDelay =
+                    -Math.random() * 12 + "s";
+
+                container.appendChild(particle);
+
+            }
+
+        });
+
+}
+
+function applyParticleSettings() {
+
+    document.querySelectorAll(".particles")
+        .forEach(container => {
+
+            container.style.display =
+                settings.particles ? "block" : "none";
+
+        });
+
+}
+
+/* ==========================================
+   MENU NAVIGATION
+========================================== */
+
+function selectMenu(index, sound = true) {
+
+    selectedIndex =
+        (index + menuItems.length) % menuItems.length;
+
+    menuItems.forEach((item, i) => {
+
+        item.classList.toggle(
+            "selected",
+            i === selectedIndex
+        );
+
+    });
+
+    if (sound) playSound("hover");
+
+}
+
+menuItems.forEach((item, index) => {
+
+    item.addEventListener("mouseenter", () => {
+
+        if (selectedIndex !== index) {
+
+            selectMenu(index);
+
+        }
+
+    });
+
+    item.addEventListener("focus", () => {
+
+        selectMenu(index, false);
+
+    });
+
+    item.addEventListener("click", () => {
+
+        selectMenu(index, false);
+
+        executeMenuAction();
+
+    });
+
+});
+
+function executeMenuAction() {
+
+    if (transitioning || activeModal) return;
+
+    playSound("select");
+
+    const action =
+        menuItems[selectedIndex].dataset.action;
+
+    switch (action) {
+
+        case "continue":
+
+            startLoading();
+
+            break;
+
+        case "new":
+
+            showConfirmation(
+                "NEW GAME",
+                "Start a new journey through Sunset Ridge?",
+                startLoading
+            );
+
+            break;
+
+        case "load":
+
+            openModal("loadModal");
+
+            break;
+
+        case "multiplayer":
+            openModal("multiplayerModal");
+            break;
+
+        case "settings":
+
+            updateSettingsControls();
+
+            openModal("settingsModal");
+
+            break;
+
+        case "quit":
+
+            showConfirmation(
+                "QUIT GAME",
+                "Return to the title screen?",
+                () => showScreen("titleScreen")
+            );
+
+            break;
+
+    }
+
+}
+
+/* ==========================================
+   MODAL SYSTEM
+========================================== */
+
+function openModal(id) {
+
+    activeModal = id;
+
+    $(id).classList.add("open");
+
+}
+
+function closeModal() {
+
+    if (!activeModal) return;
+
+    $(activeModal).classList.remove("open");
+
+    activeModal = null;
+
+    playSound("back");
+
+}
+
+document.querySelectorAll(".close-modal")
+    .forEach(button => {
+
+        button.addEventListener("click", closeModal);
+
+    });
+
+function showConfirmation(title, message, action) {
+
+    $("confirmTitle").textContent = title;
+
+    $("confirmMessage").textContent = message;
+
+    confirmationAction = action;
+
+    openModal("confirmModal");
+
+}
+
+$("confirmYes").addEventListener("click", () => {
+
+    const action = confirmationAction;
+
+    closeModal();
+
+    if (action) action();
+
+});
+
+$("saveSlot").addEventListener("click", () => {
+
+    closeModal();
+
+    startLoading();
+
+});
+
+/* ==========================================
+   SETTINGS
+========================================== */
+
+function updateSettingsControls() {
+
+    $("volume").value = settings.volume;
+
+    $("soundEnabled").checked = settings.sound;
+    $("musicEnabled").checked = settings.music !== false;
+
+    $("particleEnabled").checked =
+        settings.particles;
+
+}
+
+$("saveSettings").addEventListener("click", () => {
+
+    settings.volume = Number($("volume").value);
+
+    settings.sound = $("soundEnabled").checked;
+    settings.music = $("musicEnabled").checked;
+    WildlandAudio.setMenuVolume(settings.music ? settings.volume / 100 : 0);
+
+    settings.particles =
+        $("particleEnabled").checked;
+
+    try {
+
+        localStorage.setItem(
+            "wildlandRvSettings",
+            JSON.stringify(settings)
+        );
+
+    } catch (error) {
+
+        console.log("Cannot save settings.");
+
+    }
+
+    applyParticleSettings();
+
+    closeModal();
+
+    playSound("select");
+
+});
+
+$("fullscreenBtn").addEventListener(
+    "click",
+    async () => {
+
+        try {
+
+            if (!document.fullscreenElement) {
+
+                await document.documentElement
+                    .requestFullscreen();
+
+            } else {
+
+                await document.exitFullscreen();
+
+            }
+
+        } catch (error) {
+
+            $("fullscreenBtn").textContent =
+                "UNAVAILABLE";
+
+        }
+
+    }
+);
+
+document.addEventListener("fullscreenchange", () => {
+
+    $("fullscreenBtn").textContent =
+        document.fullscreenElement
+            ? "WINDOWED"
+            : "FULLSCREEN";
+
+});
+
+/* ==========================================
+   LOADING SCREEN
+========================================== */
+
+const drivingTips = [
+
+    "Keep an eye on engine temperature and fuel reserves on steep mountain grades.",
+
+    "Use lower gears when descending steep mountain roads.",
+
+    "Visit gas stations before entering remote areas.",
+
+    "Slow down before sharp turns and narrow bridges.",
+
+    "Check your RV condition before a long journey.",
+
+    "Explore hidden roads to discover scenic locations.",
+
+    "Rest at campsites to recover your driver's energy."
+
+];
+
+let gameFrame = null;
+let gameLoadTimeout = null;
+const loadBack = document.createElement("button");
+loadBack.className = "action-button";
+loadBack.textContent = "RETURN TO MENU";
+loadBack.style.cssText = "position:absolute;right:5%;bottom:5%;z-index:10;display:none";
+$("loadingScreen").append(loadBack);
+
+function returnFromGame() {
+    initializeAudio();
+    clearTimeout(gameLoadTimeout);
+    if (gameFrame) { gameFrame.remove(); gameFrame = null; }
+    loadBack.style.display = "none";
+    showScreen("mainMenu");
+}
+loadBack.onclick = returnFromGame;
+
+window.addEventListener("message", event => {
+    if (!gameFrame || event.source !== gameFrame.contentWindow) return;
+    const data = event.data;
+    if (!data || typeof data !== "object") return;
+    if (data.type === "wildland-menu") { returnFromGame(); return; }
+    if (data.type !== "wildland-load") return;
+    $("progressBar").style.width = data.progress + "%";
+    $("loadingPercent").textContent = data.progress + "%";
+    $("tipText").textContent = data.stage;
+    if (data.progress === 100) {
+        clearTimeout(gameLoadTimeout);
+        WildlandAudio.stop();
+        try { gameFrame.contentWindow.WildlandAudio?.start("game"); } catch {}
+        gameFrame.style.opacity = "1";
+        gameFrame.style.pointerEvents = "auto";
+        gameFrame.focus();
+    } else if (data.progress === 0 && data.stage.startsWith("Unable")) {
+        clearTimeout(gameLoadTimeout);
+        loadBack.style.display = "block";
+    }
+});
+
+function startLoading(role = "", code = "") {
+    const params = new URLSearchParams();
+    if (role) params.set("multiplayer", role);
+    if (code) params.set("code", code);
+    showScreen("loadingScreen", () => {
+        if (gameFrame) gameFrame.remove();
+        $("progressBar").style.width = "0%";
+        $("loadingPercent").textContent = "0%";
+        $("tipText").textContent = "Opening the game";
+        loadBack.style.display = "none";
+        gameFrame = document.createElement("iframe");
+        gameFrame.title = "Wildland game";
+        gameFrame.allow = "pointer-lock; fullscreen; autoplay";
+        gameFrame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0;z-index:99999;opacity:0;pointer-events:none";
+        const shell = JSON.parse(document.getElementById("wildlandGameShell").textContent);
+        const query = encodeURIComponent(params.toString());
+        const init = '<script>window.__WILDLAND_QUERY__=decodeURIComponent(' + JSON.stringify(query) + ');<\/script>';
+        gameFrame.srcdoc = shell.replace('</head>', init + '</head>');
+        document.body.append(gameFrame);
+        gameLoadTimeout = setTimeout(() => {
+            $("tipText").textContent = "The world is taking longer to start. Return to the menu to retry.";
+            loadBack.style.display = "block";
+        }, 90000);
+    });
+}
+
+$("returnMenu").addEventListener("click", () => {
+
+    playSound("back");
+
+    showScreen("mainMenu");
+
+});
+
+/* ==========================================
+   KEYBOARD CONTROLS
+========================================== */
+
+document.addEventListener("keydown", event => {
+
+    if (transitioning) return;
+
+    if (activeModal) {
+
+        if (event.key === "Escape") {
+
+            closeModal();
+
+        }
+
+        return;
+
+    }
+
+    if (
+        currentScreen === "studio" ||
+        currentScreen === "cinematic"
+    ) {
+
+        if (
+            event.key === "Escape" ||
+            event.key === "Enter" ||
+            event.key === " "
+        ) {
+
+            event.preventDefault();
+
+            skipIntro();
+
+        }
+
+        return;
+
+    }
+
+    if (currentScreen === "titleScreen") {
+
+        if (
+            event.key === "Enter" ||
+            event.key === " "
+        ) {
+
+            event.preventDefault();
+
+            playSound("select");
+
+            showScreen("mainMenu");
+
+        }
+
+        return;
+
+    }
+
+    if (currentScreen === "mainMenu") {
+
+        switch (event.key) {
+
+            case "ArrowUp":
+            case "w":
+            case "W":
+
+                event.preventDefault();
+
+                selectMenu(selectedIndex - 1);
+
+                break;
+
+            case "ArrowDown":
+            case "s":
+            case "S":
+
+                event.preventDefault();
+
+                selectMenu(selectedIndex + 1);
+
+                break;
+
+            case "Enter":
+            case " ":
+
+                event.preventDefault();
+
+                executeMenuAction();
+
+                break;
+
+            case "Escape":
+
+                playSound("back");
+
+                showScreen("titleScreen");
+
+                break;
+
+        }
+
+    }
+
+    if (
+        currentScreen === "gameReady" &&
+        event.key === "Escape"
+    ) {
+
+        showScreen("mainMenu");
+
+    }
+
+});
+
+/* ==========================================
+   INITIALIZE GAME
+========================================== */
+
+createParticles();
+
+applyParticleSettings();
+
+updateSettingsControls();
+
+selectMenu(0, false);
+
+if (new URLSearchParams(location.search).has("menu")) {
+    document.querySelectorAll(".screen").forEach(screen => screen.classList.remove("active", "entering"));
+    $("mainMenu").classList.add("active");
+    currentScreen = "mainMenu";
+    $("skipIntro").style.display = "none";
+} else {
+    playIntro();
+}
+
+</script>
+
+<div id="multiplayerModal" class="modal-overlay">
+ <div class="modal">
+  <h2>Multiplayer expedition</h2>
+  <p>Generate a crew code or join an existing crew. The crew window includes chat and voice after connecting.</p>
+  <div class="modal-actions">
+   <button class="action-button primary" id="hostCrew">GENERATE CODE &amp; HOST</button>
+  </div>
+  <form id="joinCrewForm" class="setting-row">
+   <input id="crewCode" aria-label="Room code" placeholder="Room code" required maxlength="80" style="padding:10px;min-width:0">
+   <button class="action-button" type="submit">JOIN</button>
+  </form>
+  <div class="modal-actions"><button class="action-button close-modal">BACK</button></div>
+ </div>
+</div>
+<script>
+document.querySelector("#multiplayerModal .close-modal").onclick = closeModal;
+$("hostCrew").onclick = () => { closeModal(); startLoading("host"); };
+$("joinCrewForm").onsubmit = e => {
+ e.preventDefault(); const code = $("crewCode").value.trim();
+ if (code) { closeModal(); startLoading("join", code); }
+};
+</script>
+<script type="application/json" id="wildlandGameShell">"\u003c!doctype html>\n\u003c!--\nThird-party libraries: Three.js (Copyright 2010-2024 Three.js Authors) and PeerJS (Copyright PeerJS contributors).\nMIT License\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions.\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n-->\n\n\u003c!-- Three.js rendering add-ons, r170\nThe MIT License\n\nCopyright \u00a9 2010-2024 three.js authors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in\nall copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\nTHE SOFTWARE.\n\n-->\n\u003chtml lang=\"en\">\n\u003chead>\n\u003cstyle>\n\n#directLoading{position:fixed;inset:0;z-index:1000000;background:#1b261d url('loading.jpeg') center/100% 100% no-repeat;color:#f2dfb9;font:600 16px system-ui}\n#directLoading:before{content:\"\";position:absolute;inset:0;background:linear-gradient(90deg,#141710a8,transparent 68%),radial-gradient(ellipse,transparent 45%,#0c10099c)}\n#directLoading .load-card{position:absolute;left:5%;top:16%;width:min(29%,420px)}\n#directLoading .load-photo{aspect-ratio:1.42;background:url('loading.jpeg') 8% 30%/470% 375%;border:4px solid #f2dfb9;border-radius:8px;box-shadow:0 5px 20px #0006}\n#directLoading h1{font:800 clamp(22px,3vw,48px) system-ui;letter-spacing:.04em;margin:14px 0}\n#directLoading .load-track{height:7px;background:#302c20;border-radius:6px;overflow:hidden}\n#directLoading .load-fill{height:100%;width:5%;background:#e6b66e;transition:width .2s}\n#directLoading .load-status{position:absolute;bottom:7%;right:6%;display:flex;align-items:center;gap:12px;text-shadow:0 2px 6px #000}\n#directLoading .load-spin{width:28px;height:28px;border:3px solid #f2dfb944;border-top-color:#f2dfb9;border-radius:50%;animation:loadSpin 1s linear infinite}\n@keyframes loadSpin{to{transform:rotate(360deg)}}\n.wildland-ready #directLoading,.wildland-embedded #directLoading{display:none}\n.action-dock,.bottom-left,.mission,#homeButton,#hud .top .top-readout .readout:nth-child(n+3){display:none!important}\n#returnToMenuButton{display:none!important}\n#modal:has(#paperMap) .panel{width:min(1100px,94vw);max-width:1100px}\n#modal:has(#paperMap) #panelBody{overflow:auto}\n.modal.open .panel{animation:panelEnter .18s ease-out}\n@keyframes panelEnter{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}\n@media(prefers-reduced-motion:reduce){.modal.open .panel{animation:none}}\n.map-panel,.map-ring,#map{pointer-events:auto;cursor:pointer}\n@media(max-width:700px){#directLoading .load-card{width:46%}#directLoading{background-size:cover}}\n\n\u003c/style>\n\u003cscript>\n(function(){\n const embedded=window.parent!==window;\n if(embedded)document.documentElement.classList.add('wildland-embedded');\n window.wildlandLoad=function(progress,stage){\n  document.documentElement.dataset.wildlandStage='WILDLAND  \u00b7  '+stage;\n  const fill=document.getElementById('directLoadFill'),status=document.getElementById('directLoadStatus');\n  if(fill)fill.style.width=progress+'%';if(status)status.textContent=stage+' \u00b7 '+progress+'%';\n  if(embedded)window.parent.postMessage({type:'wildland-load',progress,stage},'*');\n };\n function startupFailed(){\n  if(document.documentElement.classList.contains('wildland-ready'))return;\n  window.wildlandLoad(0,'Unable to start the world. Return to the menu and try again.');\n  if(!embedded){\n   document.documentElement.classList.add('wildland-ready');\n   const show=()=>{const error=document.getElementById('error');if(error)error.style.display='grid'};\n   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',show,{once:true});else show();\n  }\n }\n window.addEventListener('error',function(e){\n  if(e.target===window||e.target?.tagName==='SCRIPT')startupFailed();\n },true);\n window.addEventListener('unhandledrejection',startupFailed);\n window.wildlandLoad(5,'Opening the game');\n})();\n\u003c/script>\n\u003cmeta charset=\"utf-8\">\n\u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\">\n\u003cmeta name=\"theme-color\" content=\"#19251f\">\n\u003ctitle>Wildland \u2014 RV Wilderness\u003c/title>\n\u003clink rel=\"icon\" href=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='20' fill='%2326372a'/%3E%3Cpath d='M3 28 15 10 22 20 27 13 37 28Z' fill='none' stroke='%23e9c584' stroke-width='2'/%3E%3C/svg%3E\">\n\u003cstyle>\n:root{--ink:#f3f0e5;--muted:#b9c5b8;--accent:#e9bb72;--glass:rgba(24,35,29,.84);--line:rgba(229,235,218,.22);--green:#a7c492;--shadow:0 8px 30px #101b1760}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#202d27;color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif}button,input,select{font:inherit}button{cursor:pointer;color:inherit}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}#world{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}#vignette{position:fixed;inset:0;pointer-events:none;background:linear-gradient(180deg,#12211840,transparent 20%,transparent 67%,#111b1650),radial-gradient(ellipse at center,transparent 54%,#0b181e35)}#hud{position:fixed;inset:0;pointer-events:none}.glass{background:var(--glass);border:1px solid var(--line);box-shadow:var(--shadow);backdrop-filter:blur(12px);border-radius:12px}.top{position:absolute;left:22px;right:22px;top:20px;display:flex;justify-content:space-between;align-items:flex-start;gap:14px}.brand{display:flex;gap:11px;align-items:center;text-shadow:0 2px 8px #17251e}.mark{width:43px;height:43px;display:grid;place-items:center;border:1px solid #e4d8b98c;border-radius:50%;background:#26372ac9}.brand strong{font-size:22px;letter-spacing:.16em;font-weight:750;line-height:1}.eyebrow{font-size:10px;font-weight:750;letter-spacing:.17em;text-transform:uppercase;color:var(--muted)}.brand .eyebrow{margin-top:5px;color:#e1e6d9;letter-spacing:.19em}.top-actions{display:flex;gap:8px;pointer-events:auto}.btn{border:1px solid var(--line);border-radius:9px;padding:9px 13px;background:var(--glass);font-size:12px;font-weight:650;transition:background .15s,border .15s}.btn:hover{background:#354737;border-color:#c8c9a9}.btn.primary{background:#dcb575;color:#20271e;border-color:#e9c994}.btn.small{padding:6px 9px;font-size:11px}.compass{position:absolute;top:20px;left:50%;transform:translateX(-50%);width:260px;text-align:center;text-shadow:0 2px 6px #15231a}.compass .ticks{height:16px;position:relative;background:repeating-linear-gradient(90deg,transparent 0 11px,#f2e9d0ad 11px 12px,transparent 12px 22px);mask-image:linear-gradient(90deg,transparent,#000 20% 80%,transparent)}.compass .ticks:after{content:\"\";position:absolute;left:50%;top:0;width:2px;height:16px;background:var(--accent)}#bearing{font-size:12px;font-weight:700;letter-spacing:.14em}.mission{position:absolute;top:91px;left:22px;width:260px;padding:15px 16px}.mission .eyebrow{color:var(--accent)}.mission h2{font-size:18px;line-height:1.22;margin:6px 0 8px}.mission p{font-size:12px;color:#d0d9ca;margin:0;line-height:1.5}.mission .progress{height:3px;border-radius:5px;background:#ffffff24;margin-top:12px;overflow:hidden}.progress i{display:block;background:var(--accent);height:100%;width:0;transition:width .3s}.mission .foot{display:flex;justify-content:space-between;margin-top:7px;font-size:10px;color:var(--muted);letter-spacing:.05em}.bottom-left{position:absolute;bottom:70px;left:22px;width:250px;padding:13px 15px}.status-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.status-head strong{font-size:15px}.status-head span{font-size:10px;color:var(--accent);letter-spacing:.1em}.meter{display:grid;grid-template-columns:59px 1fr 26px;gap:7px;align-items:center;margin:5px 0;font-size:10px;color:#dce3d6}.track{height:5px;border-radius:6px;background:#ffffff21;overflow:hidden}.track i{display:block;height:100%;background:var(--green);border-radius:6px;transition:width .25s}.meter b{font-weight:600;text-align:right;color:#e5e5d7}.telemetry{font-size:10px;color:var(--muted);border-top:1px solid var(--line);margin-top:10px;padding-top:9px;line-height:1.55}.map-panel{position:absolute;bottom:70px;right:22px;width:156px;text-align:center}.map-ring{width:150px;height:150px;margin:auto;border-radius:50%;padding:4px;background:#26342b;border:1px solid #ccd3ad88;box-shadow:var(--shadow);overflow:hidden}#map{width:140px;height:140px;border-radius:50%}.map-panel .eyebrow{margin-top:6px;color:#eee9d4;text-shadow:0 1px 4px #111}.prompt{position:absolute;left:50%;bottom:74px;transform:translateX(-50%);padding:9px 15px;white-space:nowrap;border-radius:9px;background:var(--glass);border:1px solid var(--line);font-size:13px;display:none;box-shadow:var(--shadow)}kbd{font-family:inherit;font-size:11px;font-weight:750;display:inline-block;min-width:21px;text-align:center;padding:2px 5px;border:1px solid #d5d9c28c;border-radius:4px;background:#f2f3d91c;color:#fff2d4;line-height:1.4}.keybar{position:absolute;left:0;right:0;bottom:0;min-height:46px;padding:8px 18px;display:flex;align-items:center;justify-content:center;gap:13px;flex-wrap:wrap;background:#18231dd9;border-top:1px solid var(--line);font-size:11px;color:#d2dbcc;pointer-events:auto}.keybar span{white-space:nowrap}.keybar kbd{margin-right:4px}.keybar button{background:none;border:0;color:var(--accent);font-size:11px}.toast{position:absolute;top:72px;left:50%;transform:translateX(-50%);padding:9px 15px;max-width:75vw;font-size:13px;text-align:center;opacity:0;transition:opacity .22s}.toast.show{opacity:1}.cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:5px;height:5px;border:1px solid #fff9;border-radius:50%;display:none}.modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#0b1511a8;z-index:5;padding:18px;backdrop-filter:blur(5px)}.modal.open{display:flex}.panel{width:min(740px,96vw);max-height:90vh;overflow:auto;background:#202d25f5;border:1px solid #aab99b66;border-radius:16px;box-shadow:0 20px 70px #0006;padding:20px}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.panel h2{margin:3px 0 0;font-size:24px;letter-spacing:-.03em}.panel h3{font-size:15px;margin:12px 0 7px}.panel p{font-size:13px;color:var(--muted);line-height:1.5}.tabs{display:flex;gap:6px;margin:0 0 12px}.tabs .selected{border-color:var(--accent);color:var(--accent)}.studio-grid{display:grid;grid-template-columns:1fr 1fr;gap:17px}.preview{height:330px;background:radial-gradient(ellipse at 50% 40%,#59644b,#28362c 70%);border-radius:12px;overflow:hidden;position:relative}.preview canvas{width:100%;height:100%;display:block;touch-action:none}.preview-note{position:absolute;bottom:7px;left:0;right:0;text-align:center;font-size:10px;color:#e3e5d3;pointer-events:none}.field{display:grid;grid-template-columns:100px 1fr;gap:8px;align-items:center;font-size:12px;margin:10px 0;color:#e1e6da}.field input,.field select,.textinput{width:100%;min-width:0;accent-color:var(--accent);background:#17251b;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px}.field input[type=color]{height:31px;padding:2px}.list{display:grid;gap:8px}.item{padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:#ffffff08;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px}.item small{color:var(--muted);display:block;margin-top:3px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.divider{height:1px;background:var(--line);margin:14px 0}.chatbox{max-height:130px;overflow:auto;font-size:12px;color:#dfe6d8;background:#121c16;border-radius:8px;padding:9px;margin:8px 0}.chatbox div{padding:3px 0}.fade{position:fixed;inset:0;background:#17221c;opacity:0;pointer-events:none;transition:opacity .5s;z-index:4}.fade.on{opacity:1}.error{position:fixed;inset:0;z-index:20;background:#202d25;display:none;place-items:center;padding:30px;text-align:center}.error p{color:var(--muted)}#touch{display:none;position:absolute;bottom:55px;left:14px;pointer-events:auto;gap:5px;flex-wrap:wrap;width:150px}.touchkey{background:#1b2a20bd;border:1px solid var(--line);border-radius:8px;width:43px;height:39px;touch-action:none}.mobile-actions{display:none;position:absolute;right:15px;bottom:65px;pointer-events:auto;gap:5px;flex-direction:column}@media(max-width:760px){.top{left:12px;right:12px;top:12px}.brand strong{font-size:16px}.mark{width:32px;height:32px}.brand .eyebrow{font-size:8px}.compass{top:62px;width:160px}.mission{left:12px;top:93px;width:190px;padding:10px}.mission h2{font-size:15px}.mission p{font-size:11px}.bottom-left{left:12px;bottom:60px;width:175px;padding:9px}.meter{grid-template-columns:43px 1fr 20px;gap:4px;font-size:9px}.map-panel{right:12px;bottom:60px;width:95px}.map-ring{width:90px;height:90px;padding:3px}#map{width:82px;height:82px}.keybar{gap:6px;font-size:9px;min-height:40px}.studio-grid{grid-template-columns:1fr}.preview{height:200px}.top-actions .btn{padding:7px}.prompt{bottom:118px;font-size:11px}}@media(pointer:coarse){#touch,.mobile-actions{display:flex}.keybar{display:none}.bottom-left,.map-panel{bottom:145px}.prompt{bottom:105px}}\n\u003c/style>\n\u003cstyle id=\"camp-life-ui\">\n:root{--ink:#fff;--muted:#d8d8d4;--accent:#e4b52e;--line:#ffffff55;--glass:transparent;--shadow:0 4px 24px #0005}\nhtml,body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif;color:#fff}\n#vignette{background:linear-gradient(180deg,#0507068a 0%,transparent 24%,transparent 70%,#050706a0 100%),radial-gradient(ellipse at center,transparent 48%,#05070654 100%)}\n.glass{background:transparent;border:0;box-shadow:none;backdrop-filter:none;border-radius:0}\n.top{left:38px;right:38px;top:30px;align-items:center;z-index:2}\n.brand{gap:16px;text-shadow:0 2px 12px #000b}\n.home-glyph{display:grid;place-items:center;padding:0;border:0;background:none;color:#fff;pointer-events:auto;line-height:0}\n.home-glyph:hover{color:#f1c548}\n.brand-divider{width:1px;height:30px;background:#fff9;margin:0 4px}\n.brand strong{font-size:20px;font-weight:500;letter-spacing:.01em;line-height:1}\n.brand .eyebrow{display:none}\n.top-readout{display:flex;align-items:center;gap:0;text-shadow:0 2px 10px #000b}\n.readout{display:flex;align-items:center;gap:11px;font-size:17px;font-weight:450;white-space:nowrap}\n.readout+ .readout{border-left:1px solid #fff9;margin-left:24px;padding-left:24px}\n.readout svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}\n.weather-readout{align-items:center}.readout-stack{display:flex;flex-direction:column;gap:2px}.readout-stack b{font-size:15px;font-weight:600;letter-spacing:.05em}.readout-stack small{font-size:10px;font-weight:500;letter-spacing:.08em;color:#fffbd0}\n.compass{display:none}\n.mission{top:157px;left:47px;width:350px;padding:0;text-shadow:0 2px 10px #000c}\n.goal-title{display:flex;align-items:center;gap:15px;font-size:18px;font-weight:520}\n.goal-target{position:relative;width:23px;height:23px;border:2px solid var(--accent);border-radius:50%;box-shadow:0 0 0 2px #0002}\n.goal-target:after{content:\"\";position:absolute;left:6px;top:6px;width:7px;height:7px;border-radius:50%;background:var(--accent)}\n.goal-step{display:flex;align-items:center;gap:16px;margin-top:15px}\n.goal-diamond{width:13px;height:13px;border:1.5px solid var(--accent);transform:rotate(45deg);margin:0 5px 0 4px;flex:0 0 auto}\n.goal-step p{margin:0;font-size:17px;font-weight:400;color:#fff;line-height:1.35}\n.mission h2,.mission .progress,.mission .foot{display:none}\n.bottom-left{left:47px;bottom:224px;width:240px;padding:0;text-shadow:0 2px 8px #000c}\n.status-head{margin:0 0 4px;justify-content:flex-start;gap:12px}\n.status-head strong{font-size:13px;font-weight:550}\n.status-head span{font-size:10px;letter-spacing:.12em;color:#fff}\n#meters{display:none}\n.telemetry{border-top:0;margin:0;padding:0;font-size:10px;color:#fff9;line-height:1.4}\n.map-panel{left:37px;right:auto;bottom:37px;width:184px;text-align:center}\n.map-ring{width:178px;height:178px;padding:5px;background:#16231bcc;border:1.5px solid #fff9;box-shadow:0 8px 24px #0008}\n#map{width:166px;height:166px}\n.map-panel .eyebrow{display:none}\n.action-dock{position:absolute;right:35px;bottom:31px;display:flex;align-items:stretch;pointer-events:auto;text-shadow:0 2px 8px #000b}\n.dock-action{min-width:100px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:0 24px;border:0;border-left:1px solid #fff8;background:none;color:#fff;font-size:15px;font-weight:400;line-height:1.1;transition:color .18s,transform .18s}\n.dock-action:first-child{border-left:0}\n.dock-action:hover{color:#f0c548;transform:translateY(-2px)}\n.dock-action svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}\n.keybar{display:none}\n.prompt{bottom:154px;background:#08100bd9;border:1px solid #fff4;padding:10px 16px;border-radius:4px;box-shadow:0 8px 24px #0007}\n.toast{top:88px;background:#08100bd9;border:1px solid #fff4;border-radius:4px;box-shadow:0 8px 24px #0007}\n@media(max-width:760px){\n .top{left:16px;right:16px;top:18px;align-items:flex-start}.brand strong{font-size:16px}.brand-divider{height:23px}.home-glyph svg{width:25px;height:25px}.top-readout{gap:11px}.readout{font-size:11px;gap:5px}.readout+ .readout{margin-left:10px;padding-left:10px}.readout svg{width:19px;height:19px}.readout:nth-child(1){display:none}\n .mission{top:104px;left:20px;width:calc(100vw - 40px)}.goal-title{font-size:15px}.goal-step{margin-top:10px;gap:12px}.goal-step p{font-size:13px}\n .bottom-left{left:20px;bottom:198px;width:170px}.map-panel{left:12px;bottom:22px;width:118px}.map-ring{width:112px;height:112px;padding:4px}#map{width:104px;height:104px}\n .action-dock{right:10px;bottom:19px}.dock-action{min-width:55px;padding:0 8px;gap:5px;font-size:9px}.dock-action svg{width:21px;height:21px}.dock-action:nth-child(5){display:none}\n .prompt{bottom:126px;max-width:80vw;font-size:11px}\n}\n@media(pointer:coarse){#touch,.mobile-actions{display:flex}.bottom-left{bottom:161px}.map-panel{bottom:19px}.action-dock{bottom:18px}.prompt{bottom:112px}}\n\u003c/style>\n\u003c!-- Three.js, MIT licensed, Copyright 2010-2024 Three.js Authors. Embedded for offline play. -->\n\u003cscript type=\"importmap\">{\"imports\":{\"three\":\"./three.module.js\",\"three/addons/geometries/RoundedBoxGeometry.js\":\"./three_addons_geometries_RoundedBoxGeometry.js\",\"three/addons/loaders/GLTFLoader.js\":\"./three_addons_loaders_GLTFLoader.js\",\"three/addons/loaders/RGBELoader.js\":\"./three_addons_loaders_RGBELoader.js\",\"three/addons/utils/BufferGeometryUtils.js\":\"./three_addons_utils_BufferGeometryUtils.js\",\"wildland/Reflector\":\"./wildland_Reflector.js\",\"wildland/EffectComposer\":\"./wildland_EffectComposer.js\",\"wildland/RenderPass\":\"./wildland_RenderPass.js\",\"wildland/ShaderPass\":\"./wildland_ShaderPass.js\",\"wildland/UnrealBloomPass\":\"./wildland_UnrealBloomPass.js\",\"wildland/Pass\":\"./wildland_Pass.js\",\"wildland/MaskPass\":\"./wildland_MaskPass.js\",\"wildland/CopyShader\":\"./wildland_CopyShader.js\",\"wildland/LuminosityHighPassShader\":\"./wildland_LuminosityHighPassShader.js\",\"wildland/OutputPass\":\"./wildland_OutputPass.js\",\"wildland/OutputShader\":\"./wildland_OutputShader.js\",\"wildland/DRACOLoader\":\"./wildland_DRACOLoader.js\"}}\u003c/script>\n\u003clink rel=\"stylesheet\" href=\"wildland_theme.css\">\n\u003cscript src=\"asset-index.js\">\u003c/script>\n\u003cscript src=\"wildland_theme.js\">\u003c/script>\n\u003cscript src=\"wildland_audio.js\">\u003c/script>\n\u003clink rel=\"stylesheet\" href=\"pause.css\">\n\u003c/head>\n\u003cbody>\n\u003cdiv id=\"directLoading\" aria-label=\"Loading world\">\n \u003cdiv class=\"load-card\">\u003cdiv class=\"load-photo\">\u003c/div>\u003ch1>CHAPTER 1\u003cbr>SUNSET RIDGE\u003c/h1>\n \u003cdiv class=\"load-track\">\u003cdiv class=\"load-fill\" id=\"directLoadFill\">\u003c/div>\u003c/div>\n \u003cp>Tip: Rest at a campsite to recover your energy.\u003c/p>\u003c/div>\n \u003cdiv class=\"load-status\">\u003cspan class=\"load-spin\">\u003c/span>\u003cspan id=\"directLoadStatus\">Opening the game\u003c/span>\u003c/div>\n\u003c/div>\n\u003ccanvas id=\"world\" aria-label=\"Interactive 3D wilderness world\">\u003c/canvas>\u003cdiv id=\"vignette\">\u003c/div>\n\u003cdiv id=\"hud\">\n  \u003cdiv class=\"top\">\u003cdiv class=\"brand\">\u003cbutton class=\"home-glyph\" id=\"homeButton\" aria-label=\"Camp Life\">\u003csvg viewBox=\"0 0 32 32\" width=\"30\" height=\"30\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\u003cpath d=\"m4 14 12-10 12 10\"/>\u003cpath d=\"M7 13v14h18V13\"/>\u003cpath d=\"M12 27v-8h8v8\"/>\u003c/svg>\u003c/button>\u003cspan class=\"brand-divider\">\u003c/span>\u003cdiv>\u003cstrong>Camp Life\u003c/strong>\u003cdiv class=\"eyebrow\">Wildland expedition\u003c/div>\u003c/div>\u003c/div>\u003cdiv class=\"top-readout\">\u003cdiv class=\"readout weather-readout\">\u003csvg viewBox=\"0 0 32 32\" aria-hidden=\"true\">\u003ccircle cx=\"16\" cy=\"16\" r=\"5\"/>\u003cpath d=\"M16 3v4M16 25v4M3 16h4M25 16h4M6.8 6.8l2.8 2.8M22.4 22.4l2.8 2.8M25.2 6.8l-2.8 2.8M9.6 22.4l-2.8 2.8\"/>\u003c/svg>\u003cspan class=\"readout-stack\">\u003cb id=\"seasonLabel\">SUMMER\u003c/b>\u003csmall id=\"weatherLabel\">CLEAR \u00b7 27\u00b0C\u003c/small>\u003c/span>\u003c/div>\u003cdiv class=\"readout\">\u003csvg viewBox=\"0 0 32 32\" aria-hidden=\"true\">\u003ccircle cx=\"16\" cy=\"16\" r=\"11\"/>\u003cpath d=\"M16 9v7l5 3\"/>\u003c/svg>\u003cspan id=\"clockLabel\">04:39 PM\u003c/span>\u003c/div>\u003cdiv class=\"readout\">\u003csvg viewBox=\"0 0 32 32\" aria-hidden=\"true\">\u003ccircle cx=\"16\" cy=\"10\" r=\"4\"/>\u003cpath d=\"M8 27c.8-5 3.5-8 8-8s7.2 3 8 8\"/>\u003c/svg>\u003cspan id=\"crewLabel\">Alex\u003c/span>\u003c/div>\u003c/div>\u003c/div>\n  \u003cdiv class=\"compass\">\u003cdiv class=\"ticks\">\u003c/div>\u003cdiv id=\"bearing\">N \u00b7 000\u00b0\u003c/div>\u003c/div>\n  \u003csection class=\"mission glass\">\u003cdiv class=\"goal-title\">\u003cspan class=\"goal-target\">\u003c/span>\u003cspan>Current Goal\u003c/span>\u003c/div>\u003cdiv class=\"goal-step\">\u003cspan class=\"goal-diamond\">\u003c/span>\u003cp id=\"missionText\">Explore the nearby forest\u003c/p>\u003c/div>\u003ch2 id=\"missionTitle\">First camp\u003c/h2>\u003cdiv class=\"progress\">\u003ci id=\"missionProgress\">\u003c/i>\u003c/div>\u003cdiv class=\"foot\">\u003cspan id=\"missionCount\">0 / 3 objectives\u003c/span>\u003cspan id=\"missionRange\">Camp\u003c/span>\u003c/div>\u003c/section>\n  \u003cdiv class=\"bottom-left glass\">\u003cdiv class=\"status-head\">\u003cstrong id=\"playerName\">Alex\u003c/strong>\u003cspan id=\"modeLabel\">ON FOOT\u003c/span>\u003c/div>\u003cdiv id=\"meters\">\u003c/div>\u003cdiv class=\"telemetry\" id=\"telemetry\">RV parked \u00b7 4H\u003c/div>\u003c/div>\n  \u003cdiv class=\"map-panel\">\u003cdiv class=\"map-ring\">\u003ccanvas id=\"map\" width=\"280\" height=\"280\">\u003c/canvas>\u003c/div>\u003cdiv class=\"eyebrow\" id=\"mapLabel\">Alpine backcountry\u003c/div>\u003c/div>\n  \u003cdiv class=\"prompt\" id=\"prompt\">\u003c/div>\u003cdiv class=\"cross\" id=\"cross\">\u003c/div>\u003cdiv class=\"toast glass\" id=\"toast\">\u003c/div>\n  \u003cdiv class=\"keybar\">\u003cspan>\u003ckbd>WASD\u003c/kbd>Move\u003c/span>\u003cspan>\u003ckbd>E\u003c/kbd>Interact\u003c/span>\u003cspan>\u003ckbd>F\u003c/kbd>Seat\u003c/span>\u003cspan>\u003ckbd>V\u003c/kbd>View\u003c/span>\u003cspan>\u003ckbd>O\u003c/kbd>Awning\u003c/span>\u003cspan>\u003ckbd>C\u003c/kbd>Camp gear\u003c/span>\u003cspan>\u003ckbd>K\u003c/kbd>Customize\u003c/span>\u003cspan>\u003ckbd>1\u20133\u003c/kbd>Switch\u003c/span>\u003cbutton id=\"more\">More controls \u2191\u003c/button>\u003c/div>\n  \u003cnav class=\"action-dock\" aria-label=\"Camp controls\">\u003cbutton class=\"dock-action\" data-ui=\"camp\">\u003csvg viewBox=\"0 0 32 32\" aria-hidden=\"true\">\u003cpath d=\"M7 10h18v17H7zM10 10V6h12v4M11 15h10M11 20h7\"/>\u003c/svg>\u003cspan>Inventory\u003c/span>\u003c/button>\u003cbutton class=\"dock-action\" data-ui=\"journal\">\u003csvg viewBox=\"0 0 32 32\" aria-hidden=\"true\">\u003cpath d=\"M7 6h18v20H7zM10 10h12M10 15h12M10 20h7\"/>\u003c/svg>\u003cspan>Map\u003c/span>\u003c/button>\u003cbutton class=\"dock-action\" id=\"graphics\" title=\"Toggle graphics quality\">\u003csvg viewBox=\"0 0 32 32\" aria-hidden=\"true\">\u003ccircle cx=\"16\" cy=\"16\" r=\"4\"/>\u003cpath d=\"m16 4 2 3.5 4.5-.2 1.4 4.2 4 2.2-1.8 4.1 1.8 4.1-4 2.2-1.4 4.2-4.5-.2-2 3.5-2-3.5-4.5.2-1.4-4.2-4-2.2 1.8-4.1-1.8-4.1 4-2.2 1.4-4.2 4.5.2z\"/>\u003c/svg>\u003cspan class=\"action-label\">Settings\u003c/span>\u003c/button>\u003cbutton class=\"dock-action\" id=\"help\">\u003csvg viewBox=\"0 0 32 32\" aria-hidden=\"true\">\u003cpath d=\"M16 4a12 12 0 1 0 0 24 12 12 0 0 0 0-24Z\"/>\u003cpath d=\"M13 12a3.2 3.2 0 1 1 5.4 2.3c-1.4 1.2-2.4 1.7-2.4 3.7M16 23h.01\"/>\u003c/svg>\u003cspan>Controls\u003c/span>\u003c/button>\u003cbutton class=\"dock-action\" id=\"online\">\u003csvg viewBox=\"0 0 32 32\" aria-hidden=\"true\">\u003ccircle cx=\"12\" cy=\"11\" r=\"4\"/>\u003ccircle cx=\"22\" cy=\"13\" r=\"3\"/>\u003cpath d=\"M4 26c.6-5 3.3-8 8-8s7.4 3 8 8M19 20c4.5-.3 7.2 1.8 8 6\"/>\u003c/svg>\u003cspan class=\"action-label\">Crew\u003c/span>\u003c/button>\u003c/nav>\n  \u003cdiv id=\"touch\">\u003cbutton class=\"touchkey\" data-key=\"KeyW\">\u25b2\u003c/button>\u003cbutton class=\"touchkey\" data-key=\"KeyA\">\u25c0\u003c/button>\u003cbutton class=\"touchkey\" data-key=\"KeyS\">\u25bc\u003c/button>\u003cbutton class=\"touchkey\" data-key=\"KeyD\">\u25b6\u003c/button>\u003c/div>\n  \u003cdiv class=\"mobile-actions\">\u003cbutton class=\"btn\" data-action=\"KeyE\">E \u00b7 Use\u003c/button>\u003cbutton class=\"btn\" data-action=\"KeyF\">Seat\u003c/button>\u003cbutton class=\"btn\" data-action=\"KeyV\">View\u003c/button>\u003c/div>\n\u003c/div>\n\u003cdiv class=\"modal\" id=\"modal\">\u003cdiv class=\"panel\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"panelTitle\">\u003cdiv class=\"panel-head\">\u003cdiv>\u003cdiv class=\"eyebrow\" id=\"panelKicker\">Wildland\u003c/div>\u003ch2 id=\"panelTitle\">\u003c/h2>\u003c/div>\u003cbutton class=\"btn\" id=\"close\">Close \u00b7 Esc\u003c/button>\u003c/div>\u003cdiv id=\"panelBody\">\u003c/div>\u003c/div>\u003c/div>\n\u003cinput id=\"assetFolder\" type=\"file\" multiple hidden>\n\u003cdiv class=\"fade\" id=\"fade\">\u003c/div>\u003cdiv class=\"error\" id=\"error\">\u003cdiv>\u003ch2>Unable to start the 3D world\u003c/h2>\u003cp id=\"errorText\">Check your internet connection and WebGL support, then reload.\u003c/p>\u003cbutton class=\"btn primary\" onclick=\"location.reload()\">Reload\u003c/button>\u003c/div>\u003c/div>\n\n\n\n\n\u003cscript src=\"wildland_fog.js\">\u003c/script>\n\u003cscript src=\"wildland_roads.js\">\u003c/script>\n\u003cscript src=\"wildland_cartography.js\">\u003c/script>\n\u003cscript src=\"wildland_features.js\">\u003c/script>\n\u003cscript type=\"module\" src=\"game.js\">\u003c/script>\n\u003c/body>\n\u003c/html>\n"</script>
+</body>
+</html>
