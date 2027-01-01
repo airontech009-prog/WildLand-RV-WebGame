@@ -2233,9 +2233,9 @@ function bindMotorhomeModel(parent){
    clearcoatRoughness:.08,transparent:true,opacity:.09,depthWrite:false,side:THREE.DoubleSide
   }));
   paneMaterial.forceSinglePass=true;
+  source.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
   source.traverse(o=>{
    const name=(o.userData.name||o.name).replace(/[^a-z0-9]/gi,'').toLowerCase();
-   if(o.isMesh){o.castShadow=true;o.receiveShadow=true}
    if(/^axis[12]/.test(name))o.visible=false;
    // Multi-primitive glTF meshes are groups with unnamed or renamed children.
    if(/^(doorwindowwindow0|windowswindow0|frontwindshieldwindow0)$/.test(name)){
