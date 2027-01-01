@@ -2229,17 +2229,23 @@ function bindMotorhomeModel(parent){
   // The source model's window meshes share opaque materials with other parts.
   // Give only the panes their own transparent, two-sided glass material.
   const paneMaterial=withHeightHaze(new THREE.MeshPhysicalMaterial({
-   color:0x9cbfc6,metalness:0,roughness:.09,clearcoat:1,
-   clearcoatRoughness:.06,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide
+   color:0xc3d9df,metalness:0,roughness:.08,clearcoat:.18,
+   clearcoatRoughness:.08,transparent:true,opacity:.09,depthWrite:false,side:THREE.DoubleSide
   }));
-  source.traverse(o=>{if(o.isMesh){
-   o.castShadow=true;o.receiveShadow=true;
-   const name=norm(o);
-   if(/^(doorwindowwindow0|windowswindow0|frontwindshieldwindow0)$/.test(name)){
-    o.material=paneMaterial;o.castShadow=false;o.receiveShadow=false;o.renderOrder=2;
-   }
+  paneMaterial.forceSinglePass=true;
+  source.traverse(o=>{
+   const name=(o.userData.name||o.name).replace(/[^a-z0-9]/gi,'').toLowerCase();
+   if(o.isMesh){o.castShadow=true;o.receiveShadow=true}
    if(/^axis[12]/.test(name))o.visible=false;
-  }});
+   // Multi-primitive glTF meshes are groups with unnamed or renamed children.
+   if(/^(doorwindowwindow0|windowswindow0|frontwindshieldwindow0)$/.test(name)){
+    o.traverse(pane=>{if(pane.isMesh){
+     pane.material=paneMaterial;pane.castShadow=false;pane.receiveShadow=false;pane.renderOrder=2;
+    }});
+   }
+   // The source curtains cover the glazing. Start with them open.
+   if(/^curtain\d/.test(name))o.visible=false;
+  });
   parent.updateWorldMatrix(true,true);
   function atLocal(node){
    return parent.worldToLocal(node.getWorldPosition(new THREE.Vector3()));
@@ -3916,7 +3922,11 @@ async function startNetwork(role,code=''){
   let timeout=setTimeout(()=>{if(network===attempt&&attempt.pending){disconnect();openOnline();$('netMessage').textContent='Connection timed out. Solo play remains available.'}},18000);
   peer.on('open',myId=>{
    if(network!==attempt)return;attempt.id=myId;
-   if(role==='host'){clearTimeout(timeout);attempt.pending=false;features.setRoster([myId]);netLabel();openOnline();toast('Expedition hosted')}
+  if(role==='host'){
+   clearTimeout(timeout);attempt.pending=false;
+   if(rvState.driver==='solo'&&people[active].mode==='drive')rvState.driver=myId;
+   features.setRoster([myId]);netLabel();openOnline();toast('Expedition hosted');
+  }
    else {let c=peer.connect(code,{reliable:true});attempt.host=c;bindConnection(c,attempt,timeout)}
   });
   peer.on('connection',c=>{if(role==='host')bindConnection(c,attempt,0);else c.close()});
@@ -3974,7 +3984,7 @@ function bindConnection(c,n,timer){
  c.on('error',()=>{if(n.role==='guest'&&network===n){clearTimeout(timer);disconnect();openOnline();$('netMessage').textContent='Connection failed. Try the room code again.'}});
 }
 function packWorld(){
- let s=rvState;return {rv:{x:s.x,z:s.z,y:s.y,yaw:s.yaw,speed:s.speed,roll:s.roll,pitch:s.pitch,steer:s.steer,gear:s.gear,diff:s.diff,health:s.health,damage:s.damage,fuel:s.fuel,water:s.water,battery:s.battery,door:s.door,awning:s.awning,fireplace:s.fireplace,sofaBed:s.sofaBed,lights:s.lights,highBeam:s.highBeam,cabinLights:s.cabinLights,tv:s.tv,tvYoutubeId:s.tvYoutubeId,radio:s.radio,radioFuse:s.radioFuse,roofLights:s.roofLights,awningLights:s.awningLights,driver:s.driver,type:s.type,paint:s.paint,trim:s.trim,roof:s.roof,jacks:s.jacks},
+ let s=rvState;return {hostId:network?.id,rv:{x:s.x,z:s.z,y:s.y,yaw:s.yaw,speed:s.speed,roll:s.roll,pitch:s.pitch,steer:s.steer,gear:s.gear,diff:s.diff,health:s.health,damage:s.damage,fuel:s.fuel,water:s.water,battery:s.battery,door:s.door,awning:s.awning,fireplace:s.fireplace,sofaBed:s.sofaBed,lights:s.lights,highBeam:s.highBeam,cabinLights:s.cabinLights,tv:s.tv,tvYoutubeId:s.tvYoutubeId,radio:s.radio,radioFuse:s.radioFuse,roofLights:s.roofLights,awningLights:s.awningLights,driver:s.driver,type:s.type,paint:s.paint,trim:s.trim,roof:s.roof,jacks:s.jacks},
   camp,simTime,animals:animals.map(a=>({x:a.x,z:a.z,yaw:a.yaw})),players:[...remotePlayers.entries()],hostPlayer:packPlayer()};
 }
 let remoteWorldTarget=null,hostMeshId='host';
@@ -3987,6 +3997,7 @@ function unpackWorld(s){
  if(rebuild)buildRV();else{paintMat.color.set(rvState.paint);trimMat.color.set(rvState.trim)}
  for(let k of ['gear','diff','health','damage','fuel','water','battery','door','awning','fireplace','sofaBed','lights','highBeam','cabinLights','tv','tvYoutubeId','radio','radioFuse','roofLights','awningLights','driver','jacks'])rvState[k]=s.rv[k];
  animals.forEach((a,i)=>{if(s.animals[i])Object.assign(a,s.animals[i])});
+ hostMeshId=s.hostId||network?.host?.peer||'host';
  remotePlayers=new Map(s.players||[]);remotePlayers.set(hostMeshId,s.hostPlayer);remotePlayers.delete(network?.id);
 }
 function packPlayer(){
@@ -4007,7 +4018,11 @@ function updateRemoteMeshes(t){
    m.tag.style.cssText='position:fixed;pointer-events:none;color:#fff0c9;text-shadow:0 1px 4px #000;font-size:12px;font-weight:700;transform:translate(-50%,-50%);z-index:2';
    document.body.append(m.tag);remoteMeshes.set(id,m);
   }
-  const attached=p.mode==='inside'||p.mode==='drive'||p.mode==='sit'||(p.mode==='sleep'&&p.seat==='bed');
+  // The shared RV owns the driver seat. Player and RV updates can arrive
+  // between frames, so anchor its occupant even before the pose packet arrives.
+  const driving=!!rvState.driver&&rvState.driver===id;
+  const mode=driving?'drive':p.mode==='drive'?'inside':p.mode;
+  const attached=mode==='inside'||mode==='drive'||mode==='sit'||(mode==='sleep'&&p.seat==='bed');
   m.g.position.y-=m.jumpHeight||0;
   const rdt=m.lastT===undefined?1:clamp(t-m.lastT,0,.06);m.lastT=t;
   const blend=rdt===1?1:1-Math.exp(-12*rdt);
@@ -4015,8 +4030,8 @@ function updateRemoteMeshes(t){
   // World-space smoothing leaves seated passengers behind a fast-moving RV.
   if(attached){
    const layout=cabinLayout();
-   const local=p.mode==='drive'?V(layout.driverX,layout.floor,layout.driverZ):new THREE.Vector3().fromArray(p.local);
-   if(!m.local||!m.attached||p.mode==='drive'||m.mode==='drive')m.local=local.clone();
+   const local=driving?V(layout.driverX,layout.floor,layout.driverZ):new THREE.Vector3().fromArray(p.local);
+   if(!m.local||!m.attached||driving||m.mode==='drive')m.local=local.clone();
    else m.local.lerp(local,blend);
    m.g.position.copy(rvRoot.localToWorld(m.local.clone()));
   }else{
@@ -4024,12 +4039,12 @@ function updateRemoteMeshes(t){
    if(m.attached||rdt===1)m.g.position.copy(pos);else m.g.position.lerp(pos,blend);
    m.local=null;
   }
-  m.attached=attached;m.mode=p.mode;
-  m.jumpHeight=p.jumpHeight||0;m.g.position.y+=m.jumpHeight;
-  let facing=personOrientation(p.yaw,attached,p.mode==='drive');
-  if(!m.g.userData.facingReady||p.mode==='drive'){m.g.quaternion.copy(facing);m.g.userData.facingReady=true}
+  m.attached=attached;m.mode=mode;
+  m.jumpHeight=driving?0:(p.jumpHeight||0);m.g.position.y+=m.jumpHeight;
+  let facing=personOrientation(p.yaw,attached,driving);
+  if(!m.g.userData.facingReady||driving){m.g.quaternion.copy(facing);m.g.userData.facingReady=true}
   else m.g.quaternion.slerp(facing,blend);
-  posePerson(m.g,t,p.walk,p.jumpHeight>.025?'jump':p.mode,p.activity==='cook'?{kind:'cook',until:performance.now()+200}:null);
+  posePerson(m.g,t,driving?0:p.walk,!driving&&p.jumpHeight>.025?'jump':mode,p.activity==='cook'&&!driving?{kind:'cook',until:performance.now()+200}:null);
   let q=m.g.position.clone().add(V(0,2.08,0)).project(camera);
   m.tag.textContent=p.name;m.tag.style.display=q.z<1?'block':'none';m.tag.style.left=(q.x*.5+.5)*innerWidth+'px';m.tag.style.top=(-q.y*.5+.5)*innerHeight+'px';
  }
