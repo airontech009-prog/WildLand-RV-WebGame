@@ -3700,7 +3700,7 @@ function openPanel(type,title,kicker,html){
  panelType=type;keys.clear();
  if(pauseActive&&$('pauseNav')){
   const tab=({map:'map',settings:'settings',help:'help',online:'crew',journal:'journal',leave:'title'})[type];
-  if(tab)$('pauseNav').querySelectorAll('button').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false')});
+  if(tab)$('pauseNav').querySelectorAll('button').forEach(b=>{b.classList.toggle('active',b.dataset.pauseTab===tab);b.setAttribute('aria-current',b.dataset.pauseTab===tab?'page':'false')});
  }
  $('panelTitle').textContent=title;$('panelKicker').textContent=kicker;
  $('panelBody').innerHTML=html;$('modal').classList.add('open');$('close').focus();
@@ -3717,11 +3717,11 @@ function openPause(tab='map'){
   $('panelBody').before(nav);
   const tabs=[['map','Map'],['settings','Settings'],['help','Controls'],['crew','Crew'],['journal','Journal'],['title','Title screen']];
   for(const [id,label] of tabs){
-   const b=document.createElement('button');b.className='pause-tab';b.dataset.tab=id;b.textContent=label;
+   const b=document.createElement('button');b.className='pause-tab';b.type='button';b.dataset.pauseTab=id;b.textContent=label;
    b.onclick=()=>openPause(id);nav.append(b);
   }
  }
- nav.querySelectorAll('button').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false')});
+ nav.querySelectorAll('button').forEach(b=>{b.classList.toggle('active',b.dataset.pauseTab===tab);b.setAttribute('aria-current',b.dataset.pauseTab===tab?'page':'false')});
  if(tab==='map')features.openMap();
  else if(tab==='settings')features.openSettings();
  else if(tab==='help')openHelp();
@@ -4027,7 +4027,7 @@ document.addEventListener('click',e=>{
  if(b.dataset.place){placeItem(b.dataset.place);return}
  if(b.dataset.mission!==undefined){journal.mission=Number(b.dataset.mission);openJournal();toast('Tracking '+missions[journal.mission].title);return}
  if(b.dataset.switch!==undefined){switchPerson(Number(b.dataset.switch));if(panelType==='switch')closePanel();return}
- if(b.dataset.tab){studioTab=b.dataset.tab;renderStudio();return}
+ if(b.dataset.tab&&panelType==='studio'&&b.closest('#panelBody')){studioTab=b.dataset.tab;renderStudio();return}
  let u=b.dataset.ui;if(!u)return;
  if(u==='camp')openCamp();else if(u==='journal')openJournal();else if(u==='studio')openStudio();
  else if(u==='awning'){toggleAwning();closePanel()}
