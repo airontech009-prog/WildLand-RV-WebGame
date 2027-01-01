@@ -2153,7 +2153,6 @@ const refMirror=withHeightHaze(new THREE.MeshStandardMaterial({
  color:0x9daeb0,metalness:.92,roughness:.13
 }));
 const chromeMat=withHeightHaze(new THREE.MeshStandardMaterial({color:0xc1bfb3,metalness:.48,roughness:.28}));
-const coachGlass=withHeightHaze(new THREE.MeshPhysicalMaterial({color:0x34464a,metalness:.24,roughness:.18,clearcoat:1}));
 const headlampGlass=withHeightHaze(new THREE.MeshPhysicalMaterial({color:0xd6d2b5,metalness:.20,roughness:.22,clearcoat:1}));
 const headlampRidge=std(0xb1ae9c,{metalness:.22,roughness:.32});
 const refSeal=std(0x171c1a,{roughness:.82});
@@ -2227,9 +2226,19 @@ function bindMotorhomeModel(parent){
   model=new THREE.Group();model.name='Motorhome model';
   model.rotation.y=Math.PI/2;model.scale.setScalar(.97);model.position.set(.05,-.048,-.943);
   model.add(source);parent.add(model);
+  // The source model's window meshes share opaque materials with other parts.
+  // Give only the panes their own transparent, two-sided glass material.
+  const paneMaterial=withHeightHaze(new THREE.MeshPhysicalMaterial({
+   color:0x9cbfc6,metalness:0,roughness:.09,clearcoat:1,
+   clearcoatRoughness:.06,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide
+  }));
   source.traverse(o=>{if(o.isMesh){
    o.castShadow=true;o.receiveShadow=true;
-   if(/^axis[12]/.test(norm(o)))o.visible=false;
+   const name=norm(o);
+   if(/^(doorwindowwindow0|windowswindow0|frontwindshieldwindow0)$/.test(name)){
+    o.material=paneMaterial;o.castShadow=false;o.receiveShadow=false;o.renderOrder=2;
+   }
+   if(/^axis[12]/.test(name))o.visible=false;
   }});
   parent.updateWorldMatrix(true,true);
   function atLocal(node){
@@ -2319,6 +2328,16 @@ function buildRV(){
   frame.holes.push(new THREE.Path(pts));skin(frame,x+side*.047,refSeal,.018);
   flat(opening,x,glass);
  }
+ // End walls and seals have openings so the cabin is visible from either side.
+ function endPanel(parent,width,bottom,top,opening,mat,depth,z){
+  const sh=profile([[-width/2,bottom],[width/2,bottom],[width/2,top],[-width/2,top]],.045);
+  if(opening)sh.holes.push(new THREE.Path(opening.getPoints(12)));
+  return addMesh(parent,new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:false,curveSegments:12}),mat,0,0,z-depth/2);
+ }
+ function endPane(parent,width,height,cy,z){
+  const sh=profile([[-width/2,cy-height/2],[width/2,cy-height/2],[width/2,cy+height/2],[-width/2,cy+height/2]],.04);
+  return addMesh(parent,new THREE.ShapeGeometry(sh,12),glass,0,0,z,false);
+ }
  function lowerSkin(a,b,axle,x){
   const points=[[a,1.49],[b,1.49]];
   for(let i=Math.ceil((b-a)/.035);i>=0;i--){
@@ -2375,9 +2394,10 @@ function buildRV(){
   box(p,2.69,.16,5.49,0,.62,.94,woodMat,.045);
   box(p,2.78,.15,5.51,0,3.27,.94,paintMat,.07);
   box(p,2.65,.055,5.38,0,3.14,.94,woodMat,.02);
-  box(p,2.72,2.52,.14,0,1.96,3.68,paintMat,.07);
-  box(p,1.56,.64,.07,0,2.19,3.76,refSeal,.06);
-  box(p,1.41,.50,.025,0,2.19,3.807,glass,.04);
+  const rearOpening=profile([[-.705,1.94],[.705,1.94],[.705,2.44],[-.705,2.44]],.04);
+  endPanel(p,2.72,.70,3.22,rearOpening,paintMat,.14,3.68);
+  endPanel(p,1.56,1.87,2.51,rearOpening,refSeal,.07,3.76);
+  endPane(p,1.41,.50,2.19,3.76);
   // Camper side skins, with real window openings and a separate entry door.
   for(const side of [-1,1]){
    const x=side*1.355;
@@ -2491,7 +2511,6 @@ function buildRV(){
   }
   loft([[-4.39,2.42,2.97,3.22,.11],[-4.20,2.67,2.83,3.43,.12],
         [-3.99,2.78,2.78,3.51,.12]],paintMat);
-  box(p,2.36,.24,.09,0,3.09,-4.37,paintMat,.045);
   box(p,2.73,.13,2.36,0,3.455,-2.83,paintMat,.06);
   box(p,2.70,.09,2.36,0,2.815,-2.83,paintMat,.04);
   box(p,2.60,.055,2.42,0,2.79,-2.91,woodMat,.025);
@@ -2499,10 +2518,11 @@ function buildRV(){
    box(p,.13,.055,.045,x,3.34,-4.27,amberLens,.016);
   }
   // Glazed front window in the over-cab sleeping compartment.
-  const windowSeal=box(p,2.06,.43,.075,0,3.18,-4.36,refSeal,.075);
-  windowSeal.rotation.x=.32;
-  const podWindow=box(p,1.91,.32,.035,0,3.19,-4.405,coachGlass,.055);
-  podWindow.rotation.x=.32;
+  const podEnd=new THREE.Group();p.add(podEnd);podEnd.position.set(0,3.18,-4.36);podEnd.rotation.x=.32;
+  const podOpening=profile([[-.955,-.16],[.955,-.16],[.955,.16],[-.955,.16]],.04);
+  endPanel(podEnd,2.42,-.225,.225,podOpening,paintMat,.06,0);
+  endPanel(podEnd,2.06,-.215,.215,podOpening,refSeal,.075,-.015);
+  endPane(podEnd,1.91,.32,0,-.025);
   for(const side of [-1,1]){
    for(let z=-3.94;z<-1.78;z+=.105){
     if(z>-2.97&&z<-1.97)continue;
@@ -3881,7 +3901,7 @@ function chatSend(msg){let name=profiles[active].name;if(network?.role==='guest'
 function setActionLabel(id,text){let el=$(id);if(!el)return;let label=el.querySelector('.action-label');if(label)label.textContent=text;else el.textContent=text}
 function netLabel(){setActionLabel('online',network?(network.role==='host'?'Hosting':'Co-op'):'Crew')}
 function disconnect(){
- let n=network;network=null;features.clearVoice();if(n){try{n.peer?.destroy()}catch{}}
+ let n=network;network=null;voiceMembers.clear();features.clearVoice();if(n){try{n.peer?.destroy()}catch{}}
  if(rvState.driver&&rvState.driver!=='solo')rvState.driver=null;
  for(let m of remoteMeshes.values()){m.g.userData.releaseAsset?.();scene.remove(m.g);m.tag.remove()}remoteMeshes.clear();remotePlayers.clear();remoteControls.clear();chatLines=[];netLabel();closePanel();toast('Returned to solo play');
 }
@@ -3903,10 +3923,18 @@ async function startNetwork(role,code=''){
   peer.on('error',()=>{if(network===attempt){clearTimeout(timeout);disconnect();openOnline();$('netMessage').textContent='Could not connect. Check the room code or try again later.'}});
  }catch(e){if(network===attempt){disconnect();openOnline();$('netMessage').textContent='Online service unavailable. Solo play is still ready.'}}
 }
+const voiceMembers=new Set();
 function sendVoiceRoster(){
  if(network?.role!=='host')return;
- const ids=[network.id,...network.connections.keys()];
+ const ids=[...voiceMembers];
  features.setRoster(ids);broadcast({type:'voice-roster',ids});
+}
+function announceVoice(enabled){
+ if(!network?.id)return;
+ if(network.role==='host'){
+  if(enabled)voiceMembers.add(network.id);else voiceMembers.delete(network.id);
+  sendVoiceRoster();
+ }else sendHost({type:'voice-state',enabled});
 }
 function bindConnection(c,n,timer){
  c.on('open',()=>{
@@ -3917,7 +3945,9 @@ function bindConnection(c,n,timer){
  c.on('data',d=>{
   if(!d||typeof d!=='object'||network!==n)return;
   if(n.role==='host'){
-   if(d.type==='player'){remotePlayers.set(c.peer,d.player);remoteControls.set(c.peer,{...d.control,at:performance.now()})}
+   if(d.type==='voice-state'){
+    if(d.enabled)voiceMembers.add(c.peer);else voiceMembers.delete(c.peer);sendVoiceRoster();
+   }else if(d.type==='player'){remotePlayers.set(c.peer,d.player);remoteControls.set(c.peer,{...d.control,at:performance.now()})}
    else if(d.type==='rv'&&d.patch){
     if(d.patch.driver===null&&rvState.driver!==c.peer)return;
     if(d.patch.driver&&rvState.driver&&rvState.driver!==c.peer)return;
@@ -3938,7 +3968,7 @@ function bindConnection(c,n,timer){
  });
  c.on('close',()=>{
   if(network!==n)return;
-  if(n.role==='host'){n.connections.delete(c.peer);sendVoiceRoster();remotePlayers.delete(c.peer);remoteControls.delete(c.peer);if(rvState.driver===c.peer)rvState.driver=null;toast('Camper left')}
+  if(n.role==='host'){n.connections.delete(c.peer);voiceMembers.delete(c.peer);sendVoiceRoster();remotePlayers.delete(c.peer);remoteControls.delete(c.peer);if(rvState.driver===c.peer)rvState.driver=null;toast('Camper left')}
   else{clearTimeout(timer);disconnect();toast('Host disconnected')}
  });
  c.on('error',()=>{if(n.role==='guest'&&network===n){clearTimeout(timer);disconnect();openOnline();$('netMessage').textContent='Connection failed. Try the room code again.'}});
@@ -3973,19 +4003,32 @@ function updateRemoteMeshes(t){
   if(!p||!p.profile)continue;seen.add(id);
   let key=JSON.stringify(p.profile),m=remoteMeshes.get(id);
   if(!m||m.key!==key){
-   if(m){m.g.userData.releaseAsset?.();scene.remove(m.g)}let g=makePerson(p.profile);scene.add(g);m={g,key,tag:document.createElement('div')};
+   if(m){m.g.userData.releaseAsset?.();scene.remove(m.g);m.tag.remove()}let g=makePerson(p.profile);scene.add(g);m={g,key,tag:document.createElement('div')};
    m.tag.style.cssText='position:fixed;pointer-events:none;color:#fff0c9;text-shadow:0 1px 4px #000;font-size:12px;font-weight:700;transform:translate(-50%,-50%);z-index:2';
    document.body.append(m.tag);remoteMeshes.set(id,m);
   }
-  let pos=new THREE.Vector3().fromArray(p.mode==='inside'||p.mode==='drive'||p.mode==='sit'||(p.mode==='sleep'&&p.seat==='bed')?p.local:p.pos);
-  if(p.mode==='inside'||p.mode==='drive'||p.mode==='sit'||(p.mode==='sleep'&&p.seat==='bed'))pos=rvRoot.localToWorld(pos);
-  pos.y+=p.jumpHeight||0;
-   const rdt=m.lastT===undefined?1:clamp(t-m.lastT,0,.06);m.lastT=t;
-  if(rdt===1)m.g.position.copy(pos);else m.g.position.lerp(pos,1-Math.exp(-12*rdt));
-  let attached=p.mode==='inside'||p.mode==='drive'||p.mode==='sit'||(p.mode==='sleep'&&p.seat==='bed');
+  const attached=p.mode==='inside'||p.mode==='drive'||p.mode==='sit'||(p.mode==='sleep'&&p.seat==='bed');
+  m.g.position.y-=m.jumpHeight||0;
+  const rdt=m.lastT===undefined?1:clamp(t-m.lastT,0,.06);m.lastT=t;
+  const blend=rdt===1?1:1-Math.exp(-12*rdt);
+  // Smooth cabin movement in vehicle space, then apply the current RV transform.
+  // World-space smoothing leaves seated passengers behind a fast-moving RV.
+  if(attached){
+   const layout=cabinLayout();
+   const local=p.mode==='drive'?V(layout.driverX,layout.floor,layout.driverZ):new THREE.Vector3().fromArray(p.local);
+   if(!m.local||!m.attached||p.mode==='drive'||m.mode==='drive')m.local=local.clone();
+   else m.local.lerp(local,blend);
+   m.g.position.copy(rvRoot.localToWorld(m.local.clone()));
+  }else{
+   const pos=new THREE.Vector3().fromArray(p.pos);
+   if(m.attached||rdt===1)m.g.position.copy(pos);else m.g.position.lerp(pos,blend);
+   m.local=null;
+  }
+  m.attached=attached;m.mode=p.mode;
+  m.jumpHeight=p.jumpHeight||0;m.g.position.y+=m.jumpHeight;
   let facing=personOrientation(p.yaw,attached,p.mode==='drive');
-  if(!m.g.userData.facingReady){m.g.quaternion.copy(facing);m.g.userData.facingReady=true}
-  else m.g.quaternion.slerp(facing,1-Math.exp(-12*rdt));
+  if(!m.g.userData.facingReady||p.mode==='drive'){m.g.quaternion.copy(facing);m.g.userData.facingReady=true}
+  else m.g.quaternion.slerp(facing,blend);
   posePerson(m.g,t,p.walk,p.jumpHeight>.025?'jump':p.mode,p.activity==='cook'?{kind:'cook',until:performance.now()+200}:null);
   let q=m.g.position.clone().add(V(0,2.08,0)).project(camera);
   m.tag.textContent=p.name;m.tag.style.display=q.z<1?'block':'none';m.tag.style.left=(q.x*.5+.5)*innerWidth+'px';m.tag.style.top=(-q.y*.5+.5)*innerHeight+'px';
@@ -5605,7 +5648,7 @@ const features=window.installWildlandFeatures({
  THREE,scene,renderer,camera,skyUniforms,openPanel,closePanel,toast,openHelp,openOnline,
  openCamera:openCameraSettings,returnMenu:()=>menuReturn.onclick(),
  setFogMode:matrixFog.setMode,getFogMode:matrixFog.getMode,audio:WildlandAudio,
- getNetwork:()=>network,getRV:()=>rvState,getPlayerPosition:()=>worldPos(people[active]),
+ getNetwork:()=>network,announceVoice,getRV:()=>rvState,getPlayerPosition:()=>worldPos(people[active]),
  getCampItems:()=>camp.items,getWorkshops:()=>workshops,getWaypoint:()=>camp.waypoint,
  setWaypoint:point=>{camp.waypoint=point;if(network?.role==='guest')sendHost({type:'waypoint',point})},
  mapNoise:fbm,getHeight:height,captureAerial,roadNetwork,lakeCell,lakeSpacing:LAKE_SPACING,

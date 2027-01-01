@@ -5,7 +5,7 @@ window.installWildlandFeatures = function (ctx) {
  const $=id=>document.getElementById(id);
  const settings={quality:'High',voiceEnabled:false,muted:false,radio:false,spoken:true};
  const qualityNames=['Low','Medium','High','Very High','Ultra','Max'];
- let voiceContext=null, microphone=null, roster=[], calls=new Map(), peer=null, lastVoiceTick=0;
+ let voiceContext=null, microphone=null, roster=[], calls=new Map(), peer=null, lastVoiceTick=0, lastVoiceRetry=0;
  let dayEnvironment=null,nightEnvironment=null,nightActive=false;
  const shoreCache=new Map();
  let mapView={x:0,z:0,zoom:1,marks:[]}, mapCanvas=null, mapDrag=null, mapImage=null, mapTimer=null, mapSignature="", mapStyle="aerial";
@@ -22,27 +22,60 @@ window.installWildlandFeatures = function (ctx) {
  function stopCall(id) {
   const c=calls.get(id);if(!c)return;
   calls.delete(id);
-  try{c.call.close();c.source?.disconnect();c.gain?.disconnect();c.pan?.disconnect()}catch{}
+  clearTimeout(c.timeout);
+  try{c.call.close()}catch{}
+  if(c.audio){c.audio.pause();c.audio.srcObject=null}
+  try{c.source?.disconnect();c.gain?.disconnect();c.pan?.disconnect()}catch{}
  }
+ function playFallback(c) {
+  if(!c.stream)return;
+  if(!c.audio){c.audio=new Audio();c.audio.srcObject=c.stream;c.audio.autoplay=true;c.audio.volume=c.volume??1}
+  if(c.audio.paused&&!c.playPending&&!c.playBlocked){
+   c.playPending=true;
+   c.audio.play().catch(()=>{c.playBlocked=true}).finally(()=>{c.playPending=false});
+  }
+ }
+ function recoverVoicePlayback() {
+  if(!microphone)return;
+  if(voiceContext?.state==='suspended')voiceContext.resume().catch(()=>{});
+  for(const c of calls.values()){
+   if(!c.stream)continue;
+   c.playBlocked=false;
+   if(voiceContext?.state==='running'&&c.gain){if(c.audio)c.audio.pause()}
+   else playFallback(c);
+  }
+ }
+ document.addEventListener('pointerdown',recoverVoicePlayback);
+ document.addEventListener('keydown',recoverVoicePlayback);
  function clearVoice() {
+  const wasEnabled=!!microphone;
   for(const id of [...calls.keys()])stopCall(id);
   microphone?.getTracks().forEach(t=>t.stop());microphone=null;
   settings.voiceEnabled=false;settings.muted=false;
+  if(wasEnabled)ctx.announceVoice?.(false);
  }
  function attachCall(call,id) {
   if(!microphone||!voiceContext){call.close();return}
   if(calls.has(id))stopCall(id);
-  const c={call,source:null,gain:null,pan:null};calls.set(id,c);
+  const c={call,source:null,gain:null,pan:null,stream:null,audio:null,volume:1};calls.set(id,c);
+  c.timeout=setTimeout(()=>{if(calls.get(id)===c&&!c.source)stopCall(id)},15000);
   call.on('stream',stream=>{
    if(calls.get(id)!==c)return;
+   c.stream=stream;
+   clearTimeout(c.timeout);
    try {
+    if(voiceContext.state==='suspended')voiceContext.resume().catch(()=>{});
     c.source=voiceContext.createMediaStreamSource(stream);
-    c.gain=voiceContext.createGain();c.gain.gain.value=0;
+    c.gain=voiceContext.createGain();c.gain.gain.value=settings.radio?1:.75;
     c.pan=voiceContext.createStereoPanner?voiceContext.createStereoPanner():null;
     c.source.connect(c.gain);
     if(c.pan){c.gain.connect(c.pan);c.pan.connect(voiceContext.destination)}
     else c.gain.connect(voiceContext.destination);
-   } catch {toast('Voice playback could not start')}
+   } catch {
+    try{c.source?.disconnect();c.gain?.disconnect();c.pan?.disconnect()}catch{}
+    c.source=null;c.gain=null;c.pan=null;playFallback(c);
+   }
+   if(voiceContext.state!=='running')playFallback(c);
   });
   const ended=()=>{if(calls.get(id)===c)stopCall(id)};
   call.on('close',ended);call.on('error',ended);
@@ -51,7 +84,8 @@ window.installWildlandFeatures = function (ctx) {
   const n=ctx.getNetwork();
   if(!peer||!n?.id||!microphone)return;
   for(const id of roster){
-   if(id===n.id||calls.has(id))continue;
+   // Only one side starts the call, after both have announced voice readiness.
+   if(id===n.id||n.id>id||calls.has(id))continue;
    try{const call=peer.call(id,microphone);if(call)attachCall(call,id)}catch{}
   }
  }
@@ -60,11 +94,7 @@ window.installWildlandFeatures = function (ctx) {
   p.on('call',call=>{
    const id=call.peer,n=ctx.getNetwork();
    if(!microphone||!n){call.close();return}
-   // Both listeners may initiate at once. Keep one call per participant.
-   if(calls.has(id)){
-    if(n.id<id){call.close();return}
-    stopCall(id);
-   }
+   if(calls.has(id)){call.close();return}
    attachCall(call,id);call.answer(microphone);
   });
  }
@@ -78,11 +108,15 @@ window.installWildlandFeatures = function (ctx) {
   if(microphone){clearVoice();openSettings('voice');return}
   try {
    if(!navigator.mediaDevices?.getUserMedia)throw Error('Microphone unavailable');
+   // Start the audio context while handling the user's click.
+   voiceContext=voiceContext||new AudioContext();
+   const resume=voiceContext.resume().catch(()=>{});
+   const session=ctx.getNetwork();
    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
-   if(!ctx.getNetwork()){stream.getTracks().forEach(t=>t.stop());return}
-   microphone=stream;voiceContext=voiceContext||new AudioContext();
-   await voiceContext.resume();settings.voiceEnabled=true;settings.muted=false;
-   connectRoster();toast('Voice enabled');openSettings('voice');
+   if(ctx.getNetwork()!==session){stream.getTracks().forEach(t=>t.stop());return}
+   microphone=stream;settings.voiceEnabled=true;settings.muted=false;
+   resume.then(recoverVoicePlayback);
+   ctx.announceVoice?.(true);connectRoster();toast('Voice enabled');openSettings('voice');
   } catch {toast('Microphone unavailable. Check browser permission.');}
  }
  function voiceTick(now) {
@@ -92,14 +126,28 @@ window.installWildlandFeatures = function (ctx) {
    peer=null;roster=[];return;
   }
   if(!microphone)return;
+  if(now-lastVoiceRetry>4000){lastVoiceRetry=now;connectRoster()}
+  const status=$('crewVoiceStatus');
+  if(status){
+   const playing=[...calls.values()].filter(c=>c.stream&&(voiceContext?.state==='running'&&c.gain||c.audio&&!c.audio.paused)).length;
+   const others=roster.filter(id=>id!==ctx.getNetwork()?.id).length;
+   status.textContent=playing?`Receiving ${playing} voice stream${playing===1?'':'s'}`:others?'Connecting to crew voice…':'Waiting for another player to enable voice';
+  }
   const me=ctx.getPlayerPosition(),right=new THREE.Vector3(1,0,0).applyQuaternion(ctx.camera.quaternion);
   for(const [id,c] of calls){
-   if(!c.gain)continue;
+   if(!c.stream)continue;
    const pos=ctx.getRemotePosition(id);
    const delta=pos?pos.clone().sub(me):null,dist=delta?delta.length():Infinity;
-   const gain=settings.radio?1:Math.pow(Math.max(0,1-dist/45),2);
-   c.gain.gain.setTargetAtTime(gain,voiceContext.currentTime,.08);
-   if(c.pan)c.pan.pan.setTargetAtTime(settings.radio||!delta?0:Math.max(-1,Math.min(1,delta.normalize().dot(right))),voiceContext.currentTime,.08);
+   // Keep playback audible while the remote avatar is still spawning.
+   const gain=settings.radio||!pos?1:Math.pow(Math.max(0,1-dist/45),2);
+   c.volume=gain;
+   if(voiceContext.state==='running'&&c.gain){
+    if(c.audio&&!c.audio.paused)c.audio.pause();
+    c.gain.gain.setTargetAtTime(gain,voiceContext.currentTime,.08);
+    if(c.pan)c.pan.pan.setTargetAtTime(settings.radio||!delta?0:Math.max(-1,Math.min(1,delta.normalize().dot(right))),voiceContext.currentTime,.08);
+   }else{
+    playFallback(c);if(c.audio)c.audio.volume=gain;
+   }
   }
  }
  function field(label,control){return '<label class="field"><span>'+label+'</span>'+control+'</label>'}
@@ -114,8 +162,8 @@ window.installWildlandFeatures = function (ctx) {
     tab==='voice'?
     '<div class="eyebrow">Sound mix</div>'+
     ['master','music','ambience','effects'].map(k=>field(k[0].toUpperCase()+k.slice(1),'<input type="range" min="0" max="100" id="mix-'+k+'" value="'+Math.round(ctx.audio.preferences()[k]*100)+'">')).join('')+
-    '<div class="divider"></div><div class="eyebrow">Crew voice</div><p>Voice is available in a multiplayer session. Proximity voice fades with distance.</p>'+
-    '<div class="row"><button class="btn primary" id="voiceEnable">'+(microphone?'Disable microphone':'Enable microphone')+'</button><button class="btn" id="voiceMute">'+(settings.muted?'Unmute':'Mute')+'</button></div>'+
+    '<div class="divider"></div><div class="eyebrow">Crew voice</div><p>Both players must enable their microphones in a multiplayer session. Proximity voice fades with distance. Radio works at any distance.</p>'+
+    '<div class="row"><button class="btn primary" id="voiceEnable">'+(microphone?'Disable microphone':'Enable microphone')+'</button><button class="btn" id="voiceMute">'+(settings.muted?'Unmute':'Mute')+'</button></div><p id="crewVoiceStatus">'+(microphone?'Connecting to crew voice…':'Microphone off')+'</p>'+
     field('Voice range','<select id="voiceRange"><option value="near" '+(!settings.radio?'selected':'')+'>Proximity</option><option value="radio" '+(settings.radio?'selected':'')+'>Radio</option></select>')+
     field('Spoken game cues','<input id="spoken" type="checkbox" '+(settings.spoken?'checked':'')+'>'):
     field('Graphics quality','<select id="qualitySelect">'+options+'</select>')+
