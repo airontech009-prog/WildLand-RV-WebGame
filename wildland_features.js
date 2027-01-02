@@ -4,7 +4,7 @@ window.installWildlandFeatures = function (ctx) {
  const {THREE,scene,renderer,skyUniforms,openPanel,closePanel,toast}=ctx;
  const $=id=>document.getElementById(id);
  const settings={quality:'High',voiceEnabled:false,muted:false,radio:false,spoken:true};
- const qualityNames=['Low','Medium','High','Very High','Ultra','Max'];
+ const qualityNames=['Smart Render','Low','Medium','High','Very High','Ultra','Max'];
  let voiceContext=null, microphone=null, roster=[], calls=new Map(), peer=null, lastVoiceTick=0, lastVoiceRetry=0;
  let dayEnvironment=null,nightEnvironment=null,nightActive=false;
  const shoreCache=new Map();
@@ -153,7 +153,8 @@ window.installWildlandFeatures = function (ctx) {
  function field(label,control){return '<label class="field"><span>'+label+'</span>'+control+'</label>'}
  function openSettings(tab='graphics') {
   const n=ctx.getNetwork();
-  const options=qualityNames.map(x=>'<option '+(settings.quality===x?'selected':'')+'>'+x+'</option>').join('');
+  const perf=ctx.getPerformance();settings.quality=perf.quality;
+  const options=qualityNames.map(x=>'<option '+(perf.quality===x?'selected':'')+'>'+x+'</option>').join('');
   openPanel('settings','Game settings','Wildland',
    '<div class="row"><button class="btn" id="graphicsTab">Graphics</button><button class="btn" id="voiceTab">Audio</button><button class="btn" id="themeTab">Themes</button></div><div class="divider"></div>'+
    (tab==='themes'?
@@ -167,6 +168,9 @@ window.installWildlandFeatures = function (ctx) {
     field('Voice range','<select id="voiceRange"><option value="near" '+(!settings.radio?'selected':'')+'>Proximity</option><option value="radio" '+(settings.radio?'selected':'')+'>Radio</option></select>')+
     field('Spoken game cues','<input id="spoken" type="checkbox" '+(settings.spoken?'checked':'')+'>'):
     field('Graphics quality','<select id="qualitySelect">'+options+'</select>')+
+    field('FPS limit','<select id="fpsSelect">'+[30,45,60,90,120,0].map(v=>'<option value="'+v+'" '+(perf.fps===v?'selected':'')+'>'+(v?v+' FPS':'Unlimited')+'</option>').join('')+'</select>')+
+    field('Show FPS counter','<input id="showFps" type="checkbox" '+(perf.showFps?'checked':'')+'>')+
+    '<p>Smart Render adjusts resolution and reduces scenery, shadows and effects automatically. Motion blur is skipped in Smart Render. Available FPS depends on your device and display.</p>'+
     field('Matrix fog','<select id="fogSelect">'+['Off','Subtle','Cinematic','Dense'].map(v=>'<option '+(ctx.getFogMode()===v?'selected':'')+'>'+v+'</option>').join('')+'</select>')+
     '<div class="divider"></div><div class="eyebrow">Visual effects</div>'+
     [['motionBlur','Motion blur'],['reflections','Reflections'],['roughness','Surface roughness']].map(([key,label])=>
@@ -188,6 +192,8 @@ window.installWildlandFeatures = function (ctx) {
    $('spoken').onchange=e=>settings.spoken=e.target.checked;
   }else{
    $('qualitySelect').onchange=e=>{settings.quality=e.target.value;ctx.setQuality(settings.quality);};
+   $('fpsSelect').onchange=e=>ctx.setPerformance('fps',Number(e.target.value));
+   $('showFps').onchange=e=>ctx.setPerformance('showFps',e.target.checked);
    $('fogSelect').onchange=e=>ctx.setFogMode(e.target.value);
    for(const key of ['motionBlur','reflections','roughness']){
     $('visual-'+key).oninput=e=>{
