@@ -2014,10 +2014,76 @@ const tvCanvas=document.createElement('canvas');tvCanvas.width=256;tvCanvas.heig
 const tvCtx=tvCanvas.getContext('2d'),tvTex=new THREE.CanvasTexture(tvCanvas);tvTex.colorSpace=THREE.SRGBColorSpace;
 let lastTvFrame=-1,lastTvChannel=-1,cabinVideo=null,cabinVideoUrl=null;
 let youtubeOverlay=null,youtubeStartedAt=0,youtubePlayingId='';
+let youtubePlayer=null,youtubeApiPromise=null,tvAudioContext=null,tvAudioSource=null,tvAudioGain=null;
+let tvVolume=0,tvVolumeSent=-1,tvVolumeSentAt=0;
+const tvAudioPoint=V(),tvAudioEar=V();
+// Full volume nearby, an inverse-square-like falloff, then silence in the distance.
+function tvDistanceGain(distance){
+ const d=Math.max(0,distance-1.4)/2.6;
+ return (1/(1+d*d))*(1-smooth(9,15,distance));
+}
+function loadYoutubeApi(){
+ if(window.YT?.Player)return Promise.resolve(window.YT);
+ if(!youtubeApiPromise)youtubeApiPromise=new Promise((resolve,reject)=>{
+  window.onYouTubeIframeAPIReady=()=>resolve(window.YT);
+  const script=document.createElement('script');script.src='https://www.youtube.com/iframe_api';
+  script.onerror=()=>{youtubeApiPromise=null;script.remove();reject(Error('YouTube player unavailable'))};
+  document.head.append(script);
+ });
+ return youtubeApiPromise;
+}
+function releaseTvAudio(){
+ tvAudioSource?.disconnect();tvAudioGain?.disconnect();tvAudioSource=null;tvAudioGain=null;
+}
+function connectLocalTvAudio(){
+ if(!cabinVideo)return;
+ try{
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  if(!tvAudioContext)tvAudioContext=new AC();
+  if(!tvAudioSource){
+   tvAudioSource=tvAudioContext.createMediaElementSource(cabinVideo);
+   tvAudioGain=tvAudioContext.createGain();tvAudioGain.gain.value=tvVolume;
+   tvAudioSource.connect(tvAudioGain).connect(tvAudioContext.destination);
+   cabinVideo.volume=1;
+  }
+  if(tvAudioContext.state==='suspended')tvAudioContext.resume().catch(()=>{});
+ }catch(e){console.warn('TV audio uses browser volume control',e)}
+}
+function updateTvAudio(dt){
+ const playingLocal=rvState.tv===5&&cabinVideo&&!cabinVideo.paused;
+ const playingYoutube=rvState.tv===6&&!!youtubeOverlay;
+ let target=0;
+ if(playingLocal||playingYoutube){
+  const p=people[active];
+  tvAudioEar.copy(worldPos(p));
+  tvAudioEar.y+=p.mode==='sleep'?.35:p.mode==='sit'?1.1:1.55;
+  const screens=window.__wildlandMotorhomeLoaded?importedTvs:[tvScreen];
+  let distance=Infinity;
+  for(const screen of screens){
+   if(!screen)continue;
+   screen.getWorldPosition(tvAudioPoint);
+   distance=Math.min(distance,tvAudioPoint.distanceTo(tvAudioEar));
+  }
+  const master=window.WildlandAudio?.preferences().master??.75;
+  target=tvDistanceGain(distance)*master;
+ }
+ tvVolume=mix(tvVolume,target,1-Math.exp(-Math.min(dt,.1)/.16));
+ if(tvVolume<.001)tvVolume=0;
+ if(playingLocal){
+  if(tvAudioGain)tvAudioGain.gain.value=tvVolume;
+  else cabinVideo.volume=clamp(tvVolume);
+ }
+ const now=performance.now(),volume=Math.round(tvVolume*100);
+ if(youtubePlayer&&now-tvVolumeSentAt>=90&&volume!==tvVolumeSent){
+  try{youtubePlayer.setVolume(volume);tvVolumeSent=volume;tvVolumeSentAt=now}catch{}
+ }
+}
 let tvOccluders=[],tvOcclusionRoot=null,tvVisibilityCache={time:0,screen:null,visible:false};
 const tvSightRay=new THREE.Raycaster(),tvSightPoint=V(),tvSightDir=V();
 function closeYoutube(){
+ if(youtubePlayer){try{youtubePlayer.destroy()}catch{}youtubePlayer=null}
  if(youtubeOverlay){youtubeOverlay.remove();youtubeOverlay=null;youtubePlayingId=''}
+ tvVolumeSent=-1;
  tvVisibilityCache.screen=null;
 }
 function youtubeId(value){
@@ -2040,13 +2106,21 @@ function showYoutube(id){
  const box=document.createElement('div');
  box.style.cssText='position:fixed;left:0;top:0;width:640px;height:480px;transform-origin:0 0;visibility:hidden;z-index:3;background:#101714;overflow:hidden;border-radius:42px';
  const frame=document.createElement('iframe');frame.title='Cabin TV YouTube player';
- frame.src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&playsinline=1';
+ frame.src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&mute=1&playsinline=1&enablejsapi=1';
  frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';frame.allowFullscreen=true;
  frame.style.cssText='position:absolute;left:0;top:60px;width:640px;height:360px;border:0;display:block';
  box.append(frame);
  const crt=document.createElement('div');
  crt.style.cssText='position:absolute;inset:0;pointer-events:none;border-radius:13px;background:repeating-linear-gradient(0deg,#1112 0px,#1112 1px,transparent 2px,transparent 4px),radial-gradient(ellipse at center,transparent 52%,#090d0b70 100%);box-shadow:inset 0 0 18px #090d0b88';
  box.append(crt);document.body.append(box);youtubeOverlay=box;
+ loadYoutubeApi().then(YT=>{
+  if(youtubeOverlay!==box)return;
+  youtubePlayer=new YT.Player(frame,{events:{onReady:e=>{
+   if(youtubeOverlay!==box)return;
+   youtubePlayer=e.target;tvVolumeSent=-1;
+   try{e.target.setVolume(Math.round(tvVolume*100));e.target.unMute()}catch{}
+  }}});
+ }).catch(()=>toast('YouTube volume control could not load'));
 }
 // Project the TV's four corners onto the viewport. The embedded player stays
 // a browser element, so it can play without copying cross-origin video pixels.
@@ -2060,7 +2134,7 @@ function updateYoutubeScreen(){
  }).sort((a,b)=>a.getWorldPosition(V()).distanceToSquared(camera.position)-b.getWorldPosition(V()).distanceToSquared(camera.position))[0];
  if(!screen||panelType){youtubeOverlay.style.visibility='hidden';return}
  const p=people[active],inside=['inside','drive','sit','sleep'].includes(p.mode);
- if(!inside){closeYoutube();return}
+ if(!inside){youtubeOverlay.style.visibility='hidden';return}
  screen.updateWorldMatrix(true,false);camera.updateMatrixWorld();
  const center=V().setFromMatrixPosition(screen.matrixWorld);
  const normal=V(0,0,1).transformDirection(screen.matrixWorld);
@@ -2123,14 +2197,17 @@ function openTV(){
  $('tvFile').onchange=e=>{
   const file=e.target.files[0];if(!file)return;closeYoutube();
   if(cabinVideo){cabinVideo.pause();cabinVideo.removeAttribute('src');cabinVideo.load()}
+  releaseTvAudio();
   if(cabinVideoUrl)URL.revokeObjectURL(cabinVideoUrl);
   cabinVideoUrl=URL.createObjectURL(file);cabinVideo=document.createElement('video');
-  cabinVideo.src=cabinVideoUrl;cabinVideo.loop=true;cabinVideo.playsInline=true;cabinVideo.muted=true;
+  cabinVideo.src=cabinVideoUrl;cabinVideo.loop=true;cabinVideo.playsInline=true;cabinVideo.muted=false;
+  connectLocalTvAudio();
   requestRV({tv:5});cabinVideo.play().catch(()=>toast('Press Play local video to start'));closePanel();
  };
  $('tvLocal').onclick=()=>{if(!cabinVideo){toast('Choose a video first');return}
-  closeYoutube();requestRV({tv:5});cabinVideo.play().catch(()=>toast('Video could not play'));closePanel()};
+  closeYoutube();connectLocalTvAudio();requestRV({tv:5});cabinVideo.play().catch(()=>toast('Video could not play'));closePanel()};
  $('tvSound').onclick=()=>{if(!cabinVideo){toast('Choose a video first');return}
+  connectLocalTvAudio();
   cabinVideo.muted=!cabinVideo.muted;toast(cabinVideo.muted?'Video muted':'Video sound on')};
 }
 function drawCrtFilter(c,w,h,t){
@@ -6024,6 +6101,7 @@ function frame(now){
  }
  weatherClock+=dt;raining=Math.sin(simTime*1.2+1.5)>.93&&Math.sin(simTime*.41)>.0;
  updateCamera(dt,elapsed);updatePlayerLights();lighting(elapsed);updateEnvironment(dt,elapsed);updateRain(elapsed,pos);
+ updateTvAudio(dt);
  matrixFog.update(pos,elapsed,nightAmount(),environmentState.fog,qualityMode);features.updateSky(nightAmount());
  let predator=animals.some(a=>a.pred&&Math.hypot(a.x-pos.x,a.z-pos.z)<12);
  if(predator&&nightAmount()>.35)journal.encounter=true;
