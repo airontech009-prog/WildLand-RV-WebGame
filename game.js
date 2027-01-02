@@ -2014,8 +2014,11 @@ const tvCanvas=document.createElement('canvas');tvCanvas.width=256;tvCanvas.heig
 const tvCtx=tvCanvas.getContext('2d'),tvTex=new THREE.CanvasTexture(tvCanvas);tvTex.colorSpace=THREE.SRGBColorSpace;
 let lastTvFrame=-1,lastTvChannel=-1,cabinVideo=null,cabinVideoUrl=null;
 let youtubeOverlay=null,youtubeStartedAt=0,youtubePlayingId='';
+let tvOccluders=[],tvOcclusionRoot=null,tvVisibilityCache={time:0,screen:null,visible:false};
+const tvSightRay=new THREE.Raycaster(),tvSightPoint=V(),tvSightDir=V();
 function closeYoutube(){
  if(youtubeOverlay){youtubeOverlay.remove();youtubeOverlay=null;youtubePlayingId=''}
+ tvVisibilityCache.screen=null;
 }
 function youtubeId(value){
  const raw=value.trim();if(/^[A-Za-z0-9_-]{11}$/.test(raw))return raw;
@@ -2035,7 +2038,7 @@ function showYoutube(id){
  if(!/^[A-Za-z0-9_-]{11}$/.test(id))return;
  closeYoutube();youtubePlayingId=id;youtubeStartedAt=performance.now();
  const box=document.createElement('div');
- box.style.cssText='position:fixed;left:0;top:0;width:640px;height:480px;transform-origin:0 0;visibility:hidden;z-index:3;background:#101714;overflow:hidden;border-radius:30px';
+ box.style.cssText='position:fixed;left:0;top:0;width:640px;height:480px;transform-origin:0 0;visibility:hidden;z-index:3;background:#101714;overflow:hidden;border-radius:42px';
  const frame=document.createElement('iframe');frame.title='Cabin TV YouTube player';
  frame.src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&playsinline=1';
  frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';frame.allowFullscreen=true;
@@ -2061,10 +2064,27 @@ function updateYoutubeScreen(){
  screen.updateWorldMatrix(true,false);camera.updateMatrixWorld();
  const center=V().setFromMatrixPosition(screen.matrixWorld);
  const normal=V(0,0,1).transformDirection(screen.matrixWorld);
- if(!inside||camera.position.distanceTo(center)>7||normal.dot(camera.position.clone().sub(center))<=0){
+ const toCamera=camera.position.clone().sub(center);
+ if(!inside||toCamera.length()>7||normal.dot(toCamera.normalize())<.22){
   youtubeOverlay.style.visibility='hidden';return;
  }
  const w=screen.geometry.parameters.width/2,h=screen.geometry.parameters.height/2;
+ // A DOM video has no depth buffer. Hide it behind cabin furniture and walls.
+ const now=performance.now();
+ if(tvVisibilityCache.screen!==screen||now-tvVisibilityCache.time>120){
+  tvOcclusionRoot?.updateWorldMatrix(true,true);
+  let visible=true;
+  for(const [x,y] of [[0,0],[-w*.9,h*.9],[w*.9,h*.9],[w*.9,-h*.9],[-w*.9,-h*.9]]){
+   tvSightPoint.set(x,y,.018).applyMatrix4(screen.matrixWorld);
+   tvSightDir.copy(tvSightPoint).sub(camera.position);
+   const distance=tvSightDir.length();
+   tvSightRay.set(camera.position,tvSightDir.normalize());
+   tvSightRay.near=.07;tvSightRay.far=Math.max(.07,distance-.035);
+   if(tvSightRay.intersectObjects(tvOccluders,false).length){visible=false;break}
+  }
+  tvVisibilityCache={time:now,screen,visible};
+ }
+ if(!tvVisibilityCache.visible){youtubeOverlay.style.visibility='hidden';return}
  const corners=[[-w,h],[w,h],[w,-h],[-w,-h]].map(([x,y])=>V(x,y,.009).applyMatrix4(screen.matrixWorld).project(camera));
  if(corners.some(q=>q.z<=-1||q.z>=1)){youtubeOverlay.style.visibility='hidden';return}
  const pts=corners.map(q=>[(q.x+1)*innerWidth/2,(1-q.y)*innerHeight/2]);
@@ -2275,7 +2295,7 @@ function bindMotorhomeModel(parent){
   if(!model)return;
   parent.remove(model);model=null;
   for(const group of articulationGroups)parent.remove(group);
-  articulationGroups=[];importedTv=null;importedTvs=[];
+  articulationGroups=[];importedTv=null;importedTvs=[];tvOccluders=[];tvOcclusionRoot=null;tvVisibilityCache.screen=null;
   for(const m of importedLampMaterials)m.dispose();importedLampMaterials=[];cabinBedroomDoor=null;window.__wildlandMotorhomeLoaded=false;
   for(const [o,visible] of original.visibility)o.visible=visible;
   wheelRoot.visible=original.wheelVisible;
@@ -2365,10 +2385,18 @@ function bindMotorhomeModel(parent){
     const up=V().crossVectors(normal,right).normalize();
     return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right,up,normal));
    };
-   const rearCrt=makeCabinCrt(parent,V(-.835,2.214,-.131),crtFacing(V(.611,.013,-.792)),.68);
+   const rearCrt=makeCabinCrt(parent,V(-.66,2.214,-.10),crtFacing(V(1,0,0)),1.25);
    importedTv=rearCrt.face;importedTvs=[importedTv];articulationGroups.push(rearCrt.set);
-   const frontCrt=makeCabinCrt(parent,V(.387,2.501,-3.709),crtFacing(V(-.201,.013,.979)),.68);
+   const frontCrt=makeCabinCrt(parent,V(.387,2.501,-3.55),crtFacing(V(0,0,1)),1.05);
    importedTvs.push(frontCrt.face);articulationGroups.push(frontCrt.set);
+   // Include only visible, opaque cabin geometry in the video depth check.
+   tvOcclusionRoot=source;
+   source.traverse(o=>{
+    if(!o.isMesh)return;
+    for(let a=o;a&&a!==source.parent;a=a.parent)if(!a.visible)return;
+    const mats=Array.isArray(o.material)?o.material:[o.material];
+    if(mats.some(m=>m&&!m.transparent))tvOccluders.push(o);
+   });
    // Illuminate the source model's headlamp lenses through its own UVs.
    // This keeps the light on the curved bodywork with no floating panels.
    source.traverse(o=>{
