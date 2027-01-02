@@ -168,6 +168,11 @@ window.installWildlandFeatures = function (ctx) {
     field('Spoken game cues','<input id="spoken" type="checkbox" '+(settings.spoken?'checked':'')+'>'):
     field('Graphics quality','<select id="qualitySelect">'+options+'</select>')+
     field('Matrix fog','<select id="fogSelect">'+['Off','Subtle','Cinematic','Dense'].map(v=>'<option '+(ctx.getFogMode()===v?'selected':'')+'>'+v+'</option>').join('')+'</select>')+
+    '<div class="divider"></div><div class="eyebrow">Visual effects</div>'+
+    [['motionBlur','Motion blur'],['reflections','Reflections'],['roughness','Surface roughness']].map(([key,label])=>
+     field(label+' <output id="visualValue-'+key+'">'+Math.round(ctx.visualSettings[key]*100)+'%</output>',
+      '<input type="range" min="0" max="100" step="1" id="visual-'+key+'" value="'+Math.round(ctx.visualSettings[key]*100)+'" '+(key==='motionBlur'&&!ctx.canMotionBlur()?'disabled':'')+'>')).join('')+
+    (!ctx.canMotionBlur()?'<p>Motion blur requires compatible WebGL post processing.</p>':'')+
     '<p>Resolution scaling adjusts rendering load. Browser WebGL does not provide NVIDIA DLSS.</p>'+
     '<div class="row"><button class="btn" id="settingsControls">Controls</button><button class="btn" id="settingsCrew">Multiplayer</button><button class="btn" id="settingsCamera">Camera</button><button class="btn" id="settingsMenu">Main menu</button></div>'));
   $('graphicsTab').onclick=()=>openSettings();$('voiceTab').onclick=()=>openSettings('voice');
@@ -184,6 +189,12 @@ window.installWildlandFeatures = function (ctx) {
   }else{
    $('qualitySelect').onchange=e=>{settings.quality=e.target.value;ctx.setQuality(settings.quality);};
    $('fogSelect').onchange=e=>ctx.setFogMode(e.target.value);
+   for(const key of ['motionBlur','reflections','roughness']){
+    $('visual-'+key).oninput=e=>{
+     const value=Number(e.target.value);ctx.setVisualSetting(key,value/100);
+     $('visualValue-'+key).textContent=value+'%';
+    };
+   }
    $('settingsControls').onclick=ctx.openHelp;$('settingsCrew').onclick=ctx.openOnline;
    $('settingsCamera').onclick=ctx.openCamera;$('settingsMenu').onclick=ctx.returnMenu;
   }
