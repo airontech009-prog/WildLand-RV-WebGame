@@ -2284,6 +2284,7 @@ function bindMotorhomeModel(parent){
   // Keep the original light targets and awning mechanism active.
   if(typeof hands!=='undefined')hands.scale.setScalar(.75);
   window.__wildlandMotorhomeLoaded=true;
+  applySurfaceSettings();
  });
  return ()=>{off();clear();window.__wildlandMotorhomeLoaded=false};
 }
@@ -3252,7 +3253,7 @@ function updateWorkshops(z){
  workshops=edges.map(makeWorkshop);
 }
 function nearShop(p){return workshops.find(s=>Math.hypot(s.x-p.x,s.z-p.z)<10)}
-let simTime=21.5,weatherClock=0,raining=false,headFlash=true,view=2,binocular=false,keys=new Set(),drag=null;
+let simTime=21.5,weatherClock=0,raining=false,headFlash=true,view=0,binocular=false,keys=new Set(),drag=null;
 let orbitYaw=2.25,orbitPitch=.17,orbitDist=7.4,camPos=V(22,4,-11),camLook=V(10,1.5,-1),switchUntil=0,switchFrom=V(),switchTarget=0;
 // Night increases after sunset and reaches one at midnight.
 function nightAmount(){let dawn=5.2-(seasonDayLength-1)*1.4,dusk=18.2+(seasonDayLength-1)*1.4;return Math.max(smooth(dusk,dusk+3,simTime),1-smooth(dawn,dawn+2.8,simTime))}
@@ -3268,6 +3269,22 @@ function worldObstacleAt(x,z,clearance=0){
   if(dx*dx+dz*dz<r*r)return o;
  }
  return null;
+}
+// A capsule follows the RV's length, including its front and rear overhangs.
+function vehicleContact(x,z,yaw){
+ const f=forward(yaw),reach=5.3*RV_SCALE,radius=1.18*RV_SCALE;
+ let best=null;
+ for(const ch of chunks.values())for(const o of ch.obstacles){
+  const dx=x-o.x,dz=z-o.z,limit=o.r+radius;
+  if(dx*dx+dz*dz>(reach+o.r)**2)continue;
+  const along=clamp(-dx*f.x-dz*f.z,-3.35*RV_SCALE,4.25*RV_SCALE);
+  const nx=dx+f.x*along,nz=dz+f.z*along,d=Math.hypot(nx,nz);
+  const depth=limit-d;
+  if(depth>0&&(!best||depth>best.depth)){
+   best={x:d>1e-5?nx/d:-f.x,z:d>1e-5?nz/d:-f.z,depth};
+  }
+ }
+ return best;
 }
 function driveStep(dt,control){
  // The first animation frame can have zero elapsed time.
@@ -3301,8 +3318,17 @@ function driveStep(dt,control){
  s.yaw-=s.speed*Math.tan(s.steer)/(5.0*RV_SCALE)*clamp(grip/(Math.abs(lat)+.001),.22,1)*dt;
  s.yaw=Math.atan2(Math.sin(s.yaw),Math.cos(s.yaw));
  let f=forward(s.yaw),r=right(s.yaw),nx=s.x+(f.x*s.speed+r.x*s.side)*dt,nz=s.z+(f.z*s.speed+r.z*s.side)*dt;
- const collision=worldObstacleAt(nx,nz,1.12);
- if(collision){let impact=Math.abs(s.speed);s.damage=clamp(s.damage+Math.max(0,impact-1.2)*2.6,0,100);s.health=100-s.damage;s.speed*=-.22;s.side=0;impactSound(impact)}
+ const collision=vehicleContact(nx,nz,s.yaw);
+ if(collision){
+  const vx=f.x*s.speed+r.x*s.side,vz=f.z*s.speed+r.z*s.side;
+  const inward=vx*collision.x+vz*collision.z,impact=Math.max(0,-inward);
+  const rebound=inward<0?inward*1.12:0;
+  const ax=vx-rebound*collision.x,az=vz-rebound*collision.z;
+  s.speed=ax*f.x+az*f.z;s.side=ax*r.x+az*r.z;
+  s.damage=clamp(s.damage+Math.max(0,impact-1.2)*2.6,0,100);s.health=100-s.damage;
+  s.x=nx+collision.x*(collision.depth+.01);s.z=nz+collision.z*(collision.depth+.01);
+  if(impact>1)impactSound(impact);
+ }
  else{s.x=nx;s.z=nz}
  // Fit a support plane to the four wheel contact points in vehicle space.
  const wheels=[];
@@ -3322,7 +3348,10 @@ function driveStep(dt,control){
  const support=avg-cross*meanX-longitudinal*meanZ;
  if(!Number.isFinite(s.y)){s.y=support;s.vy=0}
  if(!Number.isFinite(s.vy))s.vy=0;
- s.vy+=((support-s.y)*52-s.vy*10)*dt;s.y+=s.vy*dt;
+ const airborne=s.y>support+.20&&s.vy>0||s.airborne&&s.y>support+.08;
+ s.airborne=!!airborne;
+ s.vy+=(airborne?-9.81:(support-s.y)*52-s.vy*10)*dt;
+ s.y+=s.vy*dt;
  // The sprung body leans slightly in turns. A rollover requires sustained
  // lateral load or a severe side slope. Normal steering never spins the body.
  let demand=effective*1.45/(9.81*1.12)+cross*.85;
@@ -3346,7 +3375,7 @@ function driveStep(dt,control){
   const q=V(x*RV_SCALE,y*RV_SCALE,z*RV_SCALE).sub(pivot).applyQuaternion(rot).add(pivot);
   minY=Math.max(minY,renderedGround(s.x+q.x,s.z+q.z)-q.y+.035);
  }
- if(s.y<minY){s.y=minY;s.vy=Math.max(0,s.vy||0)}
+ if(s.y<minY){s.y=minY;s.vy=Math.max(0,s.vy||0);s.airborne=false}
  s.fuel=clamp(s.fuel-Math.abs(acc*s.speed)*dt*.0018,0,100);
  s.battery=clamp(s.battery+(nightAmount()>.5?-.002:.004)*dt,0,100);
 }
@@ -3366,10 +3395,18 @@ function updateRVVisual(dt){
  for(let w of wheelParts){
   let local=V(w.x??w.s*1.23,w.baseY??.54,w.z),world=local.clone().multiplyScalar(RV_SCALE).applyQuaternion(rvRoot.quaternion).add(rvRoot.position);
   let correction=renderedGround(world.x,world.z)+(w.radius??.46)*RV_SCALE-world.y;
-  w.w.position.y=(w.baseY??.54)+clamp(correction/(RV_SCALE*Math.max(.25,upY)),-.28,.28);
+  const target=clamp(correction/(RV_SCALE*Math.max(.25,upY)),-.28,.28);
+  // Critically damped wheel travel follows each contact patch independently.
+  if(w.travel===undefined){w.travel=target;w.travelVelocity=0}
+  const offset=w.travel-target,velocity=w.travelVelocity,omega=18;
+  const decay=Math.exp(-omega*dt),step=(velocity+omega*offset)*dt;
+  w.travel=clamp(target+(offset+step)*decay,-.28,.28);
+  w.travelVelocity=(velocity-omega*(velocity+omega*offset)*dt)*decay;
+  w.w.position.y=(w.baseY??.54)+w.travel;
   w.w.rotation.y=w.z<0?-s.steer:0;
   w.spin.rotation.x=(w.spin.rotation.x-s.speed*dt/(w.radius??.54))%TAU;
  }
+ if(steeringWheel)steeringWheel.rotation.z=-s.steer*4.2;
  doorPivot.rotation.y=mix(doorPivot.rotation.y,s.door?-1.58:0,1-Math.exp(-dt*5));
  if(cabinBedroomDoor){
   const p=people[active],open=!!p&&['inside','sit','sleep'].includes(p.mode)&&p.local.z> .65;
@@ -4335,6 +4372,27 @@ function drawMap(){
 
 // Main loop. Fixed-size vehicle substeps keep suspension stable on slow frames.
 const clock=new THREE.Clock();let elapsed=0,hudTimer=0,netTimer=0,mapTimer=0,audioTimer=0;
+const visualSettings={motionBlur:.25,reflections:.65,roughness:.5};
+try{
+ const saved=JSON.parse(localStorage.getItem('wildland-visual-settings')||'{}');
+ for(const key of Object.keys(visualSettings))if(Number.isFinite(saved[key]))visualSettings[key]=clamp(saved[key],0,1);
+}catch{}
+const originalRoughness=new WeakMap();
+function applySurfaceSettings(){
+ const materials=new Set([paintMat,trimMat,glass,metal,chromeMat,headlampGlass,terrainMat,pavedRoadMat,shoulderMat]);
+ rvRoot.traverse(o=>{if(o.isMesh)for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)});
+ for(const m of materials){
+  if(!m?.isMeshStandardMaterial)continue;
+  if(!originalRoughness.has(m))originalRoughness.set(m,m.roughness);
+  m.roughness=clamp(originalRoughness.get(m)+(visualSettings.roughness-.5)*.7,.04,1);
+ }
+}
+function setVisualSetting(key,value){
+ if(!(key in visualSettings)||!Number.isFinite(value))return;
+ visualSettings[key]=clamp(value,0,1);
+ if(key==='roughness')applySurfaceSettings();
+ try{localStorage.setItem('wildland-visual-settings',JSON.stringify(visualSettings))}catch{}
+}
 let qualityMode='Balanced',renderScale=Math.min(devicePixelRatio,1),frameSamples=0,frameStart=performance.now(),nextRenderAt=0;
 function setQuality(mode){
  if(mode==='Balanced')mode='High';
@@ -4536,12 +4594,13 @@ function createProceduralSky(){
 const mirrorShader={
  name:'RippledPlanarWater',
  uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null},
-  uNormal:{value:null},uTime:{value:0},uNight:{value:0},uSun:{value:null}},
+  uNormal:{value:null},uTime:{value:0},uNight:{value:0},uSun:{value:null},
+  uReflection:{value:1},uRoughness:{value:.5}},
  vertexShader:
  'uniform mat4 textureMatrix;varying vec4 vMirror;varying vec3 vWorld;\n'+
  'void main(){vMirror=textureMatrix*vec4(position,1.);vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:[
-  'uniform sampler2D tDiffuse,uNormal;uniform float uTime,uNight;uniform vec3 uSun;',
+  'uniform sampler2D tDiffuse,uNormal;uniform float uTime,uNight,uReflection,uRoughness;uniform vec3 uSun;',
   'varying vec4 vMirror;varying vec3 vWorld;',
   'void main(){',
   'vec2 uv=vWorld.xz*.052;',
@@ -4551,10 +4610,13 @@ const mirrorShader={
   'vec3 V=normalize(cameraPosition-vWorld),R=reflect(-V,N);',
   'float fres=.035+.965*pow(1.-max(dot(N,V),0.),5.);',
   'vec2 proj=vMirror.xy/vMirror.w+(a.xy+b.xy*.55)*.008;',
-  'vec3 reflected=texture2D(tDiffuse,clamp(proj,.001,.999)).rgb;',
+  'float spread=uRoughness*.006;vec2 p=clamp(proj,.008,.992);',
+  'vec3 reflected=texture2D(tDiffuse,p).rgb*.4;',
+  'reflected+=(texture2D(tDiffuse,p+vec2(spread,0.)).rgb+texture2D(tDiffuse,p-vec2(spread,0.)).rgb',
+  '+texture2D(tDiffuse,p+vec2(0.,spread)).rgb+texture2D(tDiffuse,p-vec2(0.,spread)).rgb)*.15;',
   'vec3 body=mix(vec3(.028,.115,.102),vec3(.009,.024,.035),uNight);',
   'float sun=pow(max(dot(R,uSun),0.),180.)*(1.-uNight);',
-  'gl_FragColor=vec4(mix(body,reflected,clamp(.17+fres*.80,0.,.98))+vec3(1.,.78,.44)*sun*1.4,.96);',
+  'gl_FragColor=vec4(mix(body,reflected,clamp((.17+fres*.80)*uReflection,0.,.98))+vec3(1.,.78,.44)*sun*1.4*uReflection,.96);',
   '#include <tonemapping_fragment>',
   '#include <colorspace_fragment>',
   '}'
@@ -4586,6 +4648,8 @@ function createWaterMirror(){
     selected.visible=false;mirror.position.copy(selected.position).add(selected.parent.position);
     mirror.scale.set(selected.scale.x,selected.scale.z,1);
     mirror.material.uniforms.uTime.value=t;mirror.material.uniforms.uNight.value=night;
+    mirror.material.uniforms.uReflection.value=visualSettings.reflections/.65;
+    mirror.material.uniforms.uRoughness.value=visualSettings.roughness;
    }
   },
   quality(mode){mirror.getRenderTarget().setSize(mode==='Ultra'?768:384,mode==='Ultra'?432:216);lastFrame=-100},
@@ -4800,14 +4864,17 @@ function createPostPipeline(){
   quality(mode){bloomScale=mode==='Ultra'?1:.55;this.resize()},
   render(dt){
    camera.updateMatrixWorld();camera.getWorldDirection(dir);
-   const speed=people[active].mode==='drive'?clamp(Math.abs(rvState.speed)/27):0;
+   const driving=people[active].mode==='drive';
+   const speed=driving?clamp(Math.abs(rvState.speed)/27):clamp(people[active].walk/5)*.35;
    if(!ready){prevDir.copy(dir);ready=true}
    view.copy(prevDir).transformDirection(camera.matrixWorldInverse);
    const turn=1/Math.max(dt,1/120);
-   blur.uniforms.uVelocity.value.set(clamp(-view.x*turn*.0015,-.012,.012)*speed,
-    clamp(view.y*turn*.0015,-.012,.012)*speed);
-   blur.uniforms.uRadial.value=speed*.018*Math.sign(rvState.speed);
-   blur.enabled=['Ultra','Max'].includes(qualityMode)&&speed>.015;bloom.enabled=['Ultra','Max'].includes(qualityMode);grade.enabled=['Ultra','Max'].includes(qualityMode);prevDir.copy(dir);
+   const strength=visualSettings.motionBlur;
+   blur.uniforms.uVelocity.value.set(clamp(-view.x*turn*.0015,-.012,.012)*strength,
+    clamp(view.y*turn*.0015,-.012,.012)*strength);
+   blur.uniforms.uRadial.value=speed*.018*(driving?Math.sign(rvState.speed):1)*strength;
+   blur.enabled=strength>0&&(speed>.015||Math.abs(view.x)+Math.abs(view.y)>.0001);
+   bloom.enabled=['Ultra','Max'].includes(qualityMode);grade.enabled=['Ultra','Max'].includes(qualityMode);prevDir.copy(dir);
    composer.render(dt);
   },
   dispose(){for(const p of [blur,bloom,grade,output])p.dispose?.();composer.dispose()}
@@ -4820,6 +4887,7 @@ function initCinematic(){
  const hdr=renderer.extensions.has('EXT_color_buffer_float');
  
  result.shafts=createShafts();result.particles=createSpritePool();result.contacts=createContacts();
+ try{result.post=createPostPipeline()}catch(e){console.warn('Post processing unavailable',e)}
  
  return result;
 }
@@ -4831,6 +4899,7 @@ function updateCinematic(dt,t){
  if(cine.sky)try{cine.sky.update(simTime,dir,night,ultra)}catch(e){console.warn('HDR sky update stopped',e);cine.sky.dispose();cine.sky=null;sky.visible=true;scene.background=null;try{reflectionEnvironment()}catch{}}
  cine.water?.update(camera.position,t,night);
  cine.shafts.update(pos,dir,night,ultra);cine.particles.update(dt,t,pos,ultra);cine.contacts.update();
+ scene.environmentIntensity=.48*visualSettings.reflections/.65;
  if(!ultra&&cine.frame%(qualityMode==='Low'?20:qualityMode==='Medium'?12:6)===0)renderer.shadowMap.needsUpdate=true;
 }
 const renderSceneSave=V();
@@ -4842,7 +4911,8 @@ function renderCinematic(dt){
  updateYoutubeScreen();
  camera.updateMatrixWorld(true);
  renderer.setRenderTarget(null);
- renderer.render(scene,camera);
+ if(cine.post&&(visualSettings.motionBlur>0||['Ultra','Max'].includes(qualityMode)))cine.post.render(dt);
+ else renderer.render(scene,camera);
 }
 
 // Local, tileable forest litter. Height and colour share the same stamped details.
@@ -5256,11 +5326,11 @@ const cameraSettings={
  fov:63,
  invertY:false,
  recenter:false,
- preference:'third'
+ preference:'first'
 };
 const cameraRig={
- mode:'walk-chase',
- previousMode:'walk-chase',
+ mode:'walk-first',
+ previousMode:'walk-first',
  lastPlayerMode:'',
  yaw:orbitYaw,
  pitch:orbitPitch,
@@ -5495,7 +5565,7 @@ function openCameraSettings(){
  bind('cameraSensitivity','sensitivity');bind('cameraDistance','distance');bind('cameraHeight','height');bind('cameraSmoothing','smoothing');bind('cameraFollow','follow');bind('cameraFov','fov');
  $('cameraPreference').onchange=e=>cameraSettings.preference=e.target.value;
  $('cameraInvert').onchange=e=>cameraSettings.invertY=e.target.value==='true';
- $('cameraReset').onclick=()=>{Object.assign(cameraSettings,{sensitivity:.005,distance:7.4,height:1.42,smoothing:.12,follow:0,fov:63,invertY:false,recenter:false,preference:'third'});cameraRig.distanceTarget=7.4;closePanel();toast('Camera settings reset')};
+ $('cameraReset').onclick=()=>{Object.assign(cameraSettings,{sensitivity:.005,distance:7.4,height:1.42,smoothing:.12,follow:0,fov:63,invertY:false,recenter:false,preference:'first'});cameraRig.distanceTarget=7.4;closePanel();toast('Camera settings reset')};
  $('cameraCinematic').onclick=()=>{closePanel();if(cameraPlayerMode()==='drive')cameraSetMode('cinematic');else toast('Take the driver seat for cinematic camera')};
 }
 window.addEventListener('keydown',e=>{if(e.code==='KeyV'&&!panelType){e.preventDefault();cycleCamera()}if(e.code==='KeyC'&&people[active]?.mode==='drive'&&!panelType){e.preventDefault();cameraRig.lookBack=true}});
@@ -5670,9 +5740,9 @@ const features=window.installWildlandFeatures({
  getRemotePosition:id=>{
   const key=network?.host?.peer===id?hostMeshId:id;
   return remoteMeshes.get(key)?.g.position||null;
- },setQuality
+ },setQuality,visualSettings,setVisualSetting,canMotionBlur:()=>!!cine?.post
 });
-cine=initCinematic();$('graphics').onclick=()=>features.openSettings();setQuality('High');
+cine=initCinematic();applySurfaceSettings();$('graphics').onclick=()=>features.openSettings();setQuality('High');
 setTimeout(()=>features.makeSky(),0);
 $('map').addEventListener('click',()=>features.openMap());
 function frame(now){
