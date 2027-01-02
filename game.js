@@ -2040,13 +2040,21 @@ function showYoutube(id){
  frame.src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&playsinline=1';
  frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';frame.allowFullscreen=true;
  frame.style.cssText='width:640px;height:360px;border:0;display:block';
- box.append(frame);document.body.append(box);youtubeOverlay=box;
+ box.append(frame);
+ const crt=document.createElement('div');
+ crt.style.cssText='position:absolute;inset:0;pointer-events:none;border-radius:13px;background:repeating-linear-gradient(0deg,#1112 0px,#1112 1px,transparent 2px,transparent 4px),radial-gradient(ellipse at center,transparent 52%,#090d0b70 100%);box-shadow:inset 0 0 18px #090d0b88';
+ box.append(crt);document.body.append(box);youtubeOverlay=box;
 }
 // Project the TV's four corners onto the viewport. The embedded player stays
 // a browser element, so it can play without copying cross-origin video pixels.
 function updateYoutubeScreen(){
  if(!youtubeOverlay)return;
- const screen=window.__wildlandMotorhomeLoaded?importedTv:tvScreen;
+ const candidates=window.__wildlandMotorhomeLoaded?importedTvs:[tvScreen];
+ const screen=candidates.filter(Boolean).filter(o=>{
+  o.updateWorldMatrix(true,false);
+  const c=V().setFromMatrixPosition(o.matrixWorld),n=V(0,0,1).transformDirection(o.matrixWorld);
+  return n.dot(camera.position.clone().sub(c))>0;
+ }).sort((a,b)=>a.getWorldPosition(V()).distanceToSquared(camera.position)-b.getWorldPosition(V()).distanceToSquared(camera.position))[0];
  if(!screen||panelType){youtubeOverlay.style.visibility='hidden';return}
  const p=people[active],inside=['inside','drive','sit','sleep'].includes(p.mode);
  if(!inside){closeYoutube();return}
@@ -2105,6 +2113,17 @@ function openTV(){
  $('tvSound').onclick=()=>{if(!cabinVideo){toast('Choose a video first');return}
   cabinVideo.muted=!cabinVideo.muted;toast(cabinVideo.muted?'Video muted':'Video sound on')};
 }
+function drawCrtFilter(c,w,h,t){
+ c.save();
+ c.fillStyle='rgba(0,0,0,.16)';
+ for(let y=0;y<h;y+=3)c.fillRect(0,y,w,1);
+ const vignette=c.createRadialGradient(w/2,h/2,h*.22,w/2,h/2,w*.57);
+ vignette.addColorStop(0,'rgba(12,18,14,0)');vignette.addColorStop(1,'rgba(8,13,10,.52)');
+ c.fillStyle=vignette;c.fillRect(0,0,w,h);
+ const y=(t*14)%(h+22)-22,band=c.createLinearGradient(0,y,0,y+22);
+ band.addColorStop(0,'rgba(205,228,194,0)');band.addColorStop(.5,'rgba(205,228,194,.055)');band.addColorStop(1,'rgba(205,228,194,0)');
+ c.fillStyle=band;c.fillRect(0,y,w,22);c.restore();
+}
 function drawCabinTV(channel,t){
  const frame=Math.floor(t*12);
  if(frame===lastTvFrame&&channel===lastTvChannel)return;
@@ -2113,10 +2132,10 @@ function drawCabinTV(channel,t){
  if(channel===6){
   c.fillStyle='#172021';c.fillRect(0,0,w,h);c.fillStyle='#e4e9de';c.font='bold 16px sans-serif';
   c.fillText('YouTube selected',48,66);c.font='10px sans-serif';c.fillText('Interact to open player',69,87);
-  tvTex.needsUpdate=true;return;
+  drawCrtFilter(c,w,h,t);tvTex.needsUpdate=true;return;
  }
 
- if(channel===5&&cabinVideo?.readyState>=2){c.drawImage(cabinVideo,0,0,w,h);tvTex.needsUpdate=true;return}
+ if(channel===5&&cabinVideo?.readyState>=2){c.drawImage(cabinVideo,0,0,w,h);drawCrtFilter(c,w,h,t);tvTex.needsUpdate=true;return}
  c.globalAlpha=1;
  c.fillStyle='#101819';c.fillRect(0,0,w,h);
  if(channel){
@@ -2132,11 +2151,11 @@ function drawCabinTV(channel,t){
   }
   c.globalAlpha=1;c.fillStyle='#ffffffcc';c.font='bold 11px monospace';c.fillText('WL '+channel,9,15);
  }
- c.fillStyle='#00000020';for(let y=0;y<h;y+=3)c.fillRect(0,y,w,1);
+ drawCrtFilter(c,w,h,t);
  tvTex.needsUpdate=true;
 }
 const tvMat=new THREE.MeshBasicMaterial({map:tvTex,color:0xffffff});
-let rvAssetRelease=null, importedTv=null, cabinBedroomDoor=null;
+let rvAssetRelease=null, importedTv=null, importedTvs=[], cabinBedroomDoor=null;
 // Expedition exterior hardware. All geometry is generated locally.
 const expeditionSteel=std(0x262b2b,{metalness:.72,roughness:.32});
 const cableSteel=std(0x737973,{metalness:.82,roughness:.36});
@@ -2194,7 +2213,7 @@ function bindMotorhomeModel(parent){
   if(!model)return;
   parent.remove(model);model=null;
   for(const group of articulationGroups)parent.remove(group);
-  articulationGroups=[];importedTv=null;cabinBedroomDoor=null;window.__wildlandMotorhomeLoaded=false;
+  articulationGroups=[];importedTv=null;importedTvs=[];cabinBedroomDoor=null;window.__wildlandMotorhomeLoaded=false;
   for(const [o,visible] of original.visibility)o.visible=visible;
   wheelRoot.visible=original.wheelVisible;
   wheelParts=original.wheels;doorPivot=original.door;steeringWheel=original.steering;
@@ -2275,8 +2294,32 @@ function bindMotorhomeModel(parent){
     parent.add(pivot);articulationGroups.push(pivot);pivot.updateWorldMatrix(true,false);
     pivot.attach(bedroom);cabinBedroomDoor=pivot;
    }
-   importedTv=addMesh(parent,new THREE.PlaneGeometry(.29,.22),tvMat,-.729,2.19,-.04,false);
-   importedTv.rotation.y=Math.PI/2;articulationGroups.push(importedTv);
+   // Screen positions and axes follow the two screen faces in the bundled RV.
+   importedTv=addMesh(parent,new THREE.PlaneGeometry(.277,.215),tvMat,-.882,2.199,-.023,false);
+   importedTvs=[importedTv];articulationGroups.push(importedTv);
+   const frontTv=addMesh(parent,new THREE.PlaneGeometry(.275,.155),tvMat,.418,2.516,-3.772,false);
+   const tvRight=V(-.899,0,.439).normalize(),tvUp=V(0,1,0),tvNormal=V().crossVectors(tvRight,tvUp);
+   frontTv.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(tvRight,tvUp,tvNormal));
+   importedTvs.push(frontTv);articulationGroups.push(frontTv);
+   // Project lamp lenses onto the actual nose of the imported model.
+   const nose=[];source.traverse(o=>{if(o.isMesh&&/^rvmainrvmain0$/.test(norm(o)))nose.push(o)});
+   if(nose.length){
+    const lamps=new THREE.Group();parent.add(lamps);articulationGroups.push(lamps);
+    const invParent=parent.matrixWorld.clone().invert(),ray=new THREE.Raycaster();
+    for(const side of [-1,1])for(const y of [1.18,.94]){
+     const origin=parent.localToWorld(V(side*.94,y,-8));
+     const dir=V(0,0,1).transformDirection(parent.matrixWorld);
+     ray.set(origin,dir);
+     const hit=ray.intersectObjects(nose,false)[0];if(!hit||!hit.face)continue;
+     const transform=new THREE.Matrix4().multiplyMatrices(invParent,hit.object.matrixWorld);
+     const normal=hit.face.normal.clone().applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(transform)).normalize();
+     if(normal.z>-.25)continue;
+     const point=parent.worldToLocal(hit.point.clone()).addScaledVector(normal,.006);
+     const lens=addMesh(lamps,new THREE.PlaneGeometry(.24,.13),lampLensMat,point.x,point.y,point.z,false);
+     lens.quaternion.setFromUnitVectors(V(0,0,1),normal);
+     if(y===1.18)headLights[side<0?0:1].position.copy(point).addScaledVector(normal,.018);
+    }
+   }
   for(const [o] of original.visibility){
    if(o!==awningGroup&&!jackGroups.includes(o)&&!o.isLight&&o.type!=='Object3D')o.visible=false;
   }
@@ -3441,7 +3484,7 @@ function updateRVVisual(dt){
  for(let l of cabinLights)l.intensity=s.cabinLights&&!window.__wildlandMotorhomeLoaded?3.5:0;
  if(tvLight){
   tvLight.intensity=s.tv?2:0;
-  if(window.__wildlandMotorhomeLoaded)tvLight.position.set(-.60,2.19,-.04);
+  if(window.__wildlandMotorhomeLoaded)tvLight.position.set(-.882,2.199,.12);
   else tvLight.position.set(-.85,2.1,.45);
  }
  if(youtubeOverlay&&performance.now()-youtubeStartedAt>3500&&
@@ -4220,6 +4263,110 @@ document.querySelectorAll('[data-key]').forEach(b=>{
  b.onpointerup=b.onpointercancel=()=>keys.delete(b.dataset.key);
 });
 document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>{startAudio();action(b.dataset.action)});
+// Touch controls are enabled only after the player chooses Mobile on the title screen.
+const mobileMode=new URLSearchParams(window.__WILDLAND_QUERY__||location.search).get('device')==='mobile';
+let mobileHud=null,mobileDriving=null;
+if(mobileMode){
+ document.body.classList.add('mobile-mode');
+ const style=document.createElement('style');
+ style.textContent=`
+ body.mobile-mode #touch,body.mobile-mode .mobile-actions,body.mobile-mode .keybar,
+ body.mobile-mode .action-dock,body.mobile-mode .bottom-left,body.mobile-mode .mission{display:none!important}
+ body.mobile-mode #world{touch-action:none}
+ body.mobile-mode .map-panel{top:max(70px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));bottom:auto;width:clamp(76px,17vw,145px)}
+ body.mobile-mode .map-panel .eyebrow{font-size:9px}
+ body.mobile-mode .top{padding:10px 14px}
+ body.mobile-mode .top-readout{gap:5px}
+ body.mobile-mode .top-readout .readout{padding:4px;font-size:11px}
+ body.mobile-mode .compass{top:12px;opacity:.75}
+ body.mobile-mode .prompt{bottom:27%;max-width:65%;font-size:12px}
+ #mobileHud{position:fixed;inset:0;pointer-events:none;z-index:4;font:600 12px system-ui,sans-serif;color:#f3ead8;user-select:none}
+ #mobileHud[hidden],body.mobile-mode:has(#modal.open) #mobileHud{display:none}
+ #mobileHud button{pointer-events:auto;touch-action:none;color:inherit;font:inherit;cursor:pointer;border:1px solid #a69b7970;background:#18251fd9;box-shadow:0 2px 8px #0005;border-radius:10px;min-height:42px;padding:7px 9px}
+ #mobileHud button:active,#mobileHud button.pressed{background:#705533e8;border-color:#e9bb72}
+ #mobileHud .mh-stick{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom));width:clamp(88px,21vmin,160px);aspect-ratio:1;border-radius:50%;border:2px solid #d0bd8b8a;background:radial-gradient(circle,#293c2b99 0 30%,#19261c99 31% 66%,#a0865055 67% 70%,#18251fa6 71%);pointer-events:auto;touch-action:none;display:grid;place-items:center}
+ #mobileHud .mh-knob{width:38%;aspect-ratio:1;border-radius:50%;background:#a69268b8;border:1px solid #f4deb0a0;pointer-events:none}
+ #mobileHud .mh-pedals{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:8px;align-items:end}
+ #mobileHud .mh-pedals button{min-width:54px;height:clamp(58px,17vmin,100px);background:repeating-linear-gradient(0deg,#26372be8 0 7px,#35483ae8 8px 10px);border-radius:10px}
+ #mobileHud .mh-pedals button:last-child{height:clamp(72px,21vmin,125px)}
+ #mobileHud .mh-actions{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:calc(max(20px,env(safe-area-inset-bottom)) + clamp(100px,23vmin,170px));display:grid;grid-template-columns:repeat(3,minmax(43px,auto));gap:6px}
+ #mobileHud .mh-tools{position:absolute;left:max(12px,env(safe-area-inset-left));top:max(65px,env(safe-area-inset-top));display:flex;flex-wrap:wrap;gap:5px;max-width:44%}
+ #mobileHud .mh-tools button{min-height:36px;padding:5px 8px;font-size:11px}
+ #mobileHud .mh-extra{position:absolute;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:5px}
+ #mobileHud .mh-extra button{min-height:36px;padding:5px 7px;font-size:11px}
+ #mobileHud [hidden]{display:none!important}
+ @media(max-width:560px){#mobileHud .mh-extra{bottom:calc(max(20px,env(safe-area-inset-bottom)) + 5px);left:48%}
+ #mobileHud .mh-extra button{font-size:10px;min-height:32px;padding:4px 5px}
+ body.mobile-mode .brand .eyebrow,body.mobile-mode .weather-readout{display:none!important}
+ #mobileHud .mh-actions{grid-template-columns:repeat(2,minmax(43px,auto))}}
+ `;
+ document.head.append(style);
+ mobileHud=document.createElement('div');mobileHud.id='mobileHud';
+ mobileHud.innerHTML=`
+ <div class="mh-stick" aria-label="Movement and steering"><div class="mh-knob"></div></div>
+ <div class="mh-tools">
+  <button data-mtool="map">Map</button><button data-mtool="crew">Crew / Chat</button>
+  <button data-mtool="voice">Voice</button><button data-mtool="settings">Settings</button>
+ </div>
+ <div class="mh-actions">
+  <button data-mcode="KeyV">Camera</button><button data-mcode="KeyE">Interact</button><button data-mcode="KeyF">Seat</button>
+  <button data-mcode="KeyO">Awning</button><button data-mcode="KeyQ">Door</button><button data-mcode="KeyJ">Jacks</button>
+  <button data-mcode="KeyL">Lights</button><button data-mcode="KeyB">High beam</button><button data-mcode="KeyT">Torch</button>
+ </div>
+ <div class="mh-extra"><button data-mtool="inventory">Gear</button><button data-mtool="journal">Journal</button><button data-mtool="pause">Pause</button></div>
+ <div class="mh-pedals" hidden><button data-hold="Space">Brake</button><button data-hold="KeyW">Gas</button><button data-hold="KeyS">Reverse</button></div>
+ <button class="mh-jump" data-mcode="Space" style="position:absolute;left:max(16px,env(safe-area-inset-left));bottom:calc(max(20px,env(safe-area-inset-bottom)) + clamp(94px,22vmin,168px))">Jump</button>`;
+ document.body.append(mobileHud);
+ const stick=mobileHud.querySelector('.mh-stick'),knob=mobileHud.querySelector('.mh-knob');
+ let stickPointer=null,stickKeys=new Set();
+ function setStickKeys(next){
+  for(const k of stickKeys)if(!next.has(k))keys.delete(k);
+  for(const k of next)keys.add(k);
+  stickKeys=next;
+ }
+ function moveStick(e){
+  const r=stick.getBoundingClientRect(),radius=r.width*.35;
+  let x=(e.clientX-r.left-r.width/2)/radius,y=(e.clientY-r.top-r.height/2)/radius;
+  const mag=Math.hypot(x,y);if(mag>1){x/=mag;y/=mag}
+  knob.style.transform='translate('+x*radius+'px,'+y*radius+'px)';
+  const k=new Set();if(x<-.26)k.add('KeyA');if(x>.26)k.add('KeyD');
+  if(people[active].mode!=='drive'){if(y<-.26)k.add('KeyW');if(y>.26)k.add('KeyS')}
+  setStickKeys(k);
+ }
+ function releaseStick(){stickPointer=null;knob.style.transform='';setStickKeys(new Set())}
+ stick.onpointerdown=e=>{e.preventDefault();startAudio();stickPointer=e.pointerId;stick.setPointerCapture(e.pointerId);moveStick(e)};
+ stick.onpointermove=e=>{if(e.pointerId===stickPointer)moveStick(e)};
+ stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=releaseStick;
+ mobileHud.querySelectorAll('[data-hold]').forEach(b=>{
+  const release=()=>{keys.delete(b.dataset.hold);b.classList.remove('pressed')};
+  b.onpointerdown=e=>{e.preventDefault();startAudio();b.setPointerCapture(e.pointerId);keys.add(b.dataset.hold);b.classList.add('pressed')};
+  b.onpointerup=b.onpointercancel=b.onlostpointercapture=release;
+ });
+ mobileHud.querySelectorAll('[data-mcode]').forEach(b=>b.onclick=()=>{startAudio();action(b.dataset.mcode)});
+ mobileHud.querySelectorAll('[data-mtool]').forEach(b=>b.onclick=()=>{
+  startAudio();const t=b.dataset.mtool;
+  if(t==='map')features.openMap();else if(t==='crew')openOnline();else if(t==='voice')features.openSettings('voice');
+  else if(t==='settings')features.openSettings();else if(t==='inventory')openCamp();
+  else if(t==='journal')openJournal();else if(t==='pause')openPause();
+ });
+ window.addEventListener('blur',releaseStick);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseStick()});
+}
+if(!mobileMode){
+ const style=document.createElement('style');
+ style.textContent='#touch,.mobile-actions{display:none!important}';document.head.append(style);
+}
+function updateMobileHud(){
+ if(!mobileHud)return;
+ const driving=people[active].mode==='drive';
+ mobileHud.hidden=!!panelType||pauseActive;
+ if(driving!==mobileDriving){
+  mobileDriving=driving;
+  mobileHud.querySelector('.mh-pedals').hidden=!driving;
+  mobileHud.querySelector('.mh-jump').hidden=driving;
+ }
+}
+
 
 // First-person forearms follow the active loadout.
 const hands=new THREE.Group();scene.add(hands);
@@ -5599,11 +5746,19 @@ const fireGlow=new THREE.PointLight(0xff822f,0,3,2);fireGlow.position.z=.28;fire
 const sofaPlatform=new THREE.Group();rvRoot.add(sofaPlatform);sofaPlatform.scale.x=.001;sofaPlatform.visible=false;
 box(sofaPlatform,.72,.12,1.53,0,0,0,woodMat,.035);
 box(sofaPlatform,.69,.12,1.49,0,.11,0,bedMat,.055);
-const lampLensMat=new THREE.MeshStandardMaterial({color:0xffe4bc,emissive:0xffd49c,emissiveIntensity:0});
+const lensCanvas=document.createElement('canvas');lensCanvas.width=128;lensCanvas.height=64;
+const lensCtx=lensCanvas.getContext('2d');
+lensCtx.beginPath();lensCtx.roundRect(2,2,124,60,9);lensCtx.clip();
+const lensGrad=lensCtx.createRadialGradient(64,28,3,64,32,69);
+lensGrad.addColorStop(0,'#fff0cf');lensGrad.addColorStop(.65,'#c6b99c');lensGrad.addColorStop(1,'#746e59');
+lensCtx.fillStyle=lensGrad;lensCtx.fillRect(0,0,128,64);
+lensCtx.fillStyle='#75684e45';for(let x=6;x<128;x+=7)lensCtx.fillRect(x,0,2,64);
+const lensTexture=new THREE.CanvasTexture(lensCanvas);lensTexture.colorSpace=THREE.SRGBColorSpace;
+const lampLensMat=new THREE.MeshStandardMaterial({map:lensTexture,color:0xffffff,emissive:0xffd49c,emissiveMap:lensTexture,emissiveIntensity:0,alphaTest:.35,roughness:.25});
 const lensGroup=new THREE.Group();rvRoot.add(lensGroup);
 for(const x of [-.94,.94]){
  const lens=new THREE.Mesh(new THREE.PlaneGeometry(.34,.21),lampLensMat);
- lens.position.set(x,1.19,-5.20);lens.rotation.y=Math.PI;lensGroup.add(lens);
+ lens.position.set(x,1.19,-5.099);lens.rotation.y=Math.PI;lensGroup.add(lens);
 }
 const torchModel=new THREE.Group();scene.add(torchModel);
 const torchBody=std(0x242c27,{metalness:.6,roughness:.35});
@@ -5625,8 +5780,8 @@ function updatePlayerLights(){
  sofaPlatform.visible=sofaPlatform.scale.x>.015;
  if(imported)sofaPlatform.position.set(.12,1.24,-2.24);
  else sofaPlatform.position.set(.28,1.20,1.08);
- lampLensMat.emissiveIntensity=rvState.lights?3:0;
- lensGroup.position.z=imported?0:.10;
+ lampLensMat.emissiveIntensity=rvState.lights?1.1:0;
+ lensGroup.visible=!imported;
  const p=people[active],on=headFlash&&p.mode!=='drive'&&p.mode!=='sleep';
  torchModel.visible=on;torchLight.intensity=on?95:0;
  if(!on)return;
@@ -5767,6 +5922,7 @@ function frame(now){
   for(let k of ['x','z','y','speed','roll','pitch','steer'])s[k]=mix(s[k],q[k],a);
   s.yaw+=angleDiff(q.yaw,s.yaw)*a;
  }
+ updateMobileHud();
  updateRVVisual(dt);
  updateJump(people[active],dt);movePerson(people[active],dt);
  for(let p of people){p.hunger=clamp(p.hunger-dt*.008,0,100);if(p.hunger<10)p.energy=clamp(p.energy-dt*.05,0,100)}
