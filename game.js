@@ -2359,11 +2359,15 @@ function bindMotorhomeModel(parent){
    }
    // Replace the imported sets with fitted CRT cabinets facing the cabin.
    for(const name of ['tv1','tv2']){const old=nodes.get(name);if(old)old.visible=false}
-   const rearCrt=makeCabinCrt(parent,V(-.882,2.199,-.023),new THREE.Quaternion());
+   const crtFacing=(normal)=>{
+    normal.normalize();
+    const right=V().crossVectors(V(0,1,0),normal).normalize();
+    const up=V().crossVectors(normal,right).normalize();
+    return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right,up,normal));
+   };
+   const rearCrt=makeCabinCrt(parent,V(-.835,2.214,-.131),crtFacing(V(.611,.013,-.792)),.68);
    importedTv=rearCrt.face;importedTvs=[importedTv];articulationGroups.push(rearCrt.set);
-   const tvRight=V(-.899,0,.439).normalize(),tvUp=V(0,1,0),tvNormal=V().crossVectors(tvRight,tvUp);
-   const tvRotation=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(tvRight,tvUp,tvNormal));
-   const frontCrt=makeCabinCrt(parent,V(.418,2.516,-3.772),tvRotation,.83);
+   const frontCrt=makeCabinCrt(parent,V(.387,2.501,-3.709),crtFacing(V(-.201,.013,.979)),.68);
    importedTvs.push(frontCrt.face);articulationGroups.push(frontCrt.set);
    // Illuminate the source model's headlamp lenses through its own UVs.
    // This keeps the light on the curved bodywork with no floating panels.
