@@ -991,7 +991,7 @@ button {
 <script src="wildland_theme.js"></script>
 <script src="wildland_audio.js"></script>
 <style>
-#deviceChoice{position:fixed;inset:0;z-index:1000000;display:grid;place-items:center;padding:20px;background:radial-gradient(ellipse at 50% 25%,#394c3c,#101a15 75%);color:#f3ebd9;font-family:system-ui,sans-serif}
+#deviceChoice{position:fixed;inset:0;z-index:1000000;display:grid;place-items:center;padding:20px;background:#0c120dbb;backdrop-filter:blur(5px);color:#f3ebd9;font-family:system-ui,sans-serif}
 #deviceChoice[hidden]{display:none}
 #deviceChoice .device-card{width:min(460px,100%);padding:clamp(22px,5vw,38px);border:1px solid #71806a;border-radius:18px;background:#18231de8;box-shadow:0 20px 70px #0006}
 #deviceChoice .device-tag{color:#e8b974;font-size:12px;letter-spacing:.22em;font-weight:700}
@@ -1007,16 +1007,17 @@ button {
 </head>
 
 <body>
-<div id="deviceChoice" role="dialog" aria-modal="true" aria-labelledby="deviceTitle">
+<div id="deviceChoice" hidden role="dialog" aria-modal="true" aria-labelledby="deviceTitle">
  <div class="device-card">
   <div class="device-tag">WILDLAND RV</div>
-  <h1 id="deviceTitle">Choose your controls</h1>
-  <p>Choose how you want to play. Mobile enables touch controls and requests fullscreen.</p>
+  <h1 id="deviceTitle">Start Game</h1>
+  <p>Choose your device and fullscreen preference.</p>
   <div class="device-options">
    <button id="choosePC" type="button">PC <small>Keyboard and mouse</small></button>
    <button id="chooseMobile" type="button">Mobile <small>Touch and fullscreen</small></button>
   </div>
   <label><input id="pcFullscreen" type="checkbox"> Fullscreen on PC</label>
+  <button id="cancelDevice" type="button" style="margin-top:16px;padding:8px 12px">Back</button>
  </div>
 </div>
 
@@ -1974,8 +1975,14 @@ window.addEventListener("message", event => {
     }
 });
 
-let deviceMode = "pc";
+let deviceMode = "pc", pendingLaunch = null, deviceReturnFocus = null;
 function startLoading(role = "", code = "") {
+    pendingLaunch = { role, code };
+    deviceReturnFocus = document.activeElement;
+    $("deviceChoice").hidden = false;
+    $("choosePC").focus();
+}
+function loadGame(role = "", code = "") {
     const params = new URLSearchParams();
     params.set("device", deviceMode);
     if (role) params.set("multiplayer", role);
@@ -2138,7 +2145,13 @@ updateSettingsControls();
 
 selectMenu(0, false);
 
+function closeDeviceChoice() {
+    $("deviceChoice").hidden = true;
+    pendingLaunch = null;
+    deviceReturnFocus?.focus();
+}
 function chooseDevice(mode) {
+    if (!pendingLaunch) return;
     deviceMode = mode;
     const fullscreen = mode === "mobile" || $("pcFullscreen").checked;
     if (fullscreen) {
@@ -2148,19 +2161,32 @@ function chooseDevice(mode) {
             try { const result = request.call(root); if (result?.catch) result.catch(() => {}); } catch (_) {}
         }
     }
+    const { role, code } = pendingLaunch;
+    pendingLaunch = null;
     $("deviceChoice").hidden = true;
-    if (new URLSearchParams(location.search).has("menu")) {
-        document.querySelectorAll(".screen").forEach(screen => screen.classList.remove("active", "entering"));
-        $("mainMenu").classList.add("active");
-        currentScreen = "mainMenu";
-        $("skipIntro").style.display = "none";
-    } else {
-        playIntro();
-    }
+    loadGame(role, code);
 }
 $("choosePC").onclick = () => chooseDevice("pc");
 $("chooseMobile").onclick = () => chooseDevice("mobile");
-$("deviceChoice").addEventListener("keydown", event => event.stopPropagation());
+$("cancelDevice").onclick = closeDeviceChoice;
+$("deviceChoice").addEventListener("keydown", event => {
+    event.stopPropagation();
+    if (event.key === "Escape") { event.preventDefault(); closeDeviceChoice(); }
+    if (event.key === "Tab") {
+        const controls = [$("choosePC"), $("chooseMobile"), $("pcFullscreen"), $("cancelDevice")];
+        const i = controls.indexOf(document.activeElement);
+        if (event.shiftKey && i === 0) { event.preventDefault(); controls.at(-1).focus(); }
+        else if (!event.shiftKey && i === controls.length - 1) { event.preventDefault(); controls[0].focus(); }
+    }
+});
+if (new URLSearchParams(location.search).has("menu")) {
+    document.querySelectorAll(".screen").forEach(screen => screen.classList.remove("active", "entering"));
+    $("mainMenu").classList.add("active");
+    currentScreen = "mainMenu";
+    $("skipIntro").style.display = "none";
+} else {
+    playIntro();
+}
 
 </script>
 
