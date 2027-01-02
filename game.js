@@ -4273,7 +4273,8 @@ if(mobileMode){
  body.mobile-mode #touch,body.mobile-mode .mobile-actions,body.mobile-mode .keybar,
  body.mobile-mode .action-dock,body.mobile-mode .bottom-left,body.mobile-mode .mission{display:none!important}
  body.mobile-mode #world{touch-action:none}
- body.mobile-mode .map-panel{top:max(70px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));bottom:auto;width:clamp(76px,17vw,145px)}
+ body.mobile-mode .map-panel{top:max(70px,env(safe-area-inset-top));left:auto;right:max(12px,env(safe-area-inset-right));bottom:auto;width:clamp(76px,17vw,145px)}
+ body.mobile-mode .map-ring{width:100%;height:auto;aspect-ratio:1}
  body.mobile-mode .map-panel .eyebrow{font-size:9px}
  body.mobile-mode .top{padding:10px 14px}
  body.mobile-mode .top-readout{gap:5px}
