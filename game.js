@@ -2268,36 +2268,141 @@ function roundedOutline(w,h,r,cy=0){
  s.quadraticCurveTo(l,t,l,t-r);s.lineTo(l,b+r);s.quadraticCurveTo(l,b,l+r,b);
  return s;
 }
-const crtCaseMat=new THREE.MeshPhysicalMaterial({color:0x252b2d,roughness:.48,metalness:.08,clearcoat:.25});
-const crtTrimMat=new THREE.MeshStandardMaterial({color:0x111719,roughness:.32,metalness:.20});
-const crtDetailMat=new THREE.MeshStandardMaterial({color:0x444c4c,roughness:.43,metalness:.35});
+// Molded ABS grain, shared by both cabinets.
+const crtGrainCanvas=document.createElement('canvas');crtGrainCanvas.width=crtGrainCanvas.height=128;
+const crtGrainCtx=crtGrainCanvas.getContext('2d'),crtGrainPixels=crtGrainCtx.createImageData(128,128);
+const crtGrainRandom=rng(9173);
+for(let i=0;i<crtGrainPixels.data.length;i+=4){
+ const v=155+Math.floor(crtGrainRandom()*85);
+ crtGrainPixels.data.set([v,v,v,255],i);
+}
+crtGrainCtx.putImageData(crtGrainPixels,0,0);
+const crtGrain=new THREE.CanvasTexture(crtGrainCanvas);
+crtGrain.wrapS=crtGrain.wrapT=THREE.RepeatWrapping;crtGrain.repeat.set(5,3);
+const crtCaseMat=new THREE.MeshPhysicalMaterial({color:0x292d2f,roughness:.76,roughnessMap:crtGrain,
+ bumpMap:crtGrain,bumpScale:.00022,metalness:.04,clearcoat:.28,clearcoatRoughness:.36});
+const crtTrimMat=new THREE.MeshPhysicalMaterial({color:0x16191a,roughness:.31,metalness:.08,clearcoat:.42,clearcoatRoughness:.24});
+const crtDetailMat=new THREE.MeshStandardMaterial({color:0x515658,roughness:.36,metalness:.32});
+const crtRecessMat=new THREE.MeshStandardMaterial({color:0x080b0c,roughness:.85});
+const crtGlassMat=new THREE.MeshPhysicalMaterial({color:0xb1c7c8,roughness:.16,metalness:.08,
+ clearcoat:1,clearcoatRoughness:.12,transparent:true,opacity:.075,depthWrite:false});
+const crtLedMat=new THREE.MeshStandardMaterial({color:0x9acc9c,emissive:0x43a75d,emissiveIntensity:1.4});
 const crtMaskCanvas=document.createElement('canvas');crtMaskCanvas.width=256;crtMaskCanvas.height=192;
 const crtMaskCtx=crtMaskCanvas.getContext('2d');crtMaskCtx.fillStyle='#000';crtMaskCtx.fillRect(0,0,256,192);
 crtMaskCtx.fillStyle='#fff';crtMaskCtx.beginPath();crtMaskCtx.roundRect(0,0,256,192,20);crtMaskCtx.fill();
 const crtScreenMat=tvMat.clone();crtScreenMat.alphaMap=new THREE.CanvasTexture(crtMaskCanvas);crtScreenMat.alphaTest=.5;
+crtGlassMat.alphaMap=crtScreenMat.alphaMap;crtGlassMat.alphaTest=.5;
+const crtBadgeCanvas=document.createElement('canvas');crtBadgeCanvas.width=512;crtBadgeCanvas.height=48;
+const crtBadgeCtx=crtBadgeCanvas.getContext('2d');
+crtBadgeCtx.fillStyle='#a9aaa3';crtBadgeCtx.font='600 28px sans-serif';crtBadgeCtx.textAlign='center';
+crtBadgeCtx.fillText('WILDLAND  ·  COLOR TV',256,34);
+const crtBadgeTex=new THREE.CanvasTexture(crtBadgeCanvas);crtBadgeTex.colorSpace=THREE.SRGBColorSpace;
+const crtBadgeMat=new THREE.MeshBasicMaterial({map:crtBadgeTex,transparent:true,depthWrite:false});
+// Matching rounded-rectangle rings form the curved, tapered CRT shell.
+function crtRing(w,h,r,cy,z){
+ const points=[],corners=[[w/2-r,cy+h/2-r,0],[-w/2+r,cy+h/2-r,Math.PI/2],
+  [-w/2+r,cy-h/2+r,Math.PI],[w/2-r,cy-h/2+r,Math.PI*1.5]];
+ for(let c=0;c<4;c++){
+  const [x,y,a]=corners[c],next=corners[(c+1)%4];
+  for(let j=0;j<16;j++){
+   const t=a+j*Math.PI/32;points.push([x+r*Math.cos(t),y+r*Math.sin(t),z]);
+  }
+  const end=a+Math.PI/2,ex=x+r*Math.cos(end),ey=y+r*Math.sin(end);
+  const nx=next[0]+r*Math.cos(next[2]),ny=next[1]+r*Math.sin(next[2]);
+  for(let j=0;j<10;j++)points.push([mix(ex,nx,j/10),mix(ey,ny,j/10),z]);
+ }
+ return points;
+}
+function crtLoft(rings,material){
+ const rows=rings.map(([w,h,r,cy,z])=>crtRing(w,h,r,cy,z)),n=rows[0].length;
+ const vertices=[],uv=[],indices=[];
+ for(let i=0;i<rows.length;i++){
+  for(let j=0;j<=n;j++){
+   vertices.push(...rows[i][j%n]);uv.push(j/n,i/(rows.length-1));
+   if(i<rows.length-1&&j<n){
+    const a=i*(n+1)+j,b=a+n+1;indices.push(a,a+1,b,a+1,b+1,b);
+   }
+  }
+ }
+ const g=new THREE.BufferGeometry();
+ g.setIndex(indices);g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+ g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
+ const normals=g.attributes.normal,join=new THREE.Vector3(),other=new THREE.Vector3();
+ for(let i=0;i<rows.length;i++){
+  const a=i*(n+1),b=a+n;
+  join.fromBufferAttribute(normals,a).add(other.fromBufferAttribute(normals,b)).normalize();
+  normals.setXYZ(a,join.x,join.y,join.z);normals.setXYZ(b,join.x,join.y,join.z);
+ }
+ return new THREE.Mesh(g,material);
+}
+function crtBatchBoxes(parent,boxes,material){
+ const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),material,boxes.length);
+ const dummy=new THREE.Object3D();
+ boxes.forEach(([x,y,z,w,h,d,ry=0],i)=>{
+  dummy.position.set(x,y,z);dummy.rotation.set(0,ry,0);dummy.scale.set(w,h,d);dummy.updateMatrix();
+  mesh.setMatrixAt(i,dummy.matrix);
+ });
+ parent.add(mesh);
+}
 function makeCabinCrt(parent,position,rotation,scale=1){
  const set=new THREE.Group();set.position.copy(position);set.quaternion.copy(rotation);set.scale.setScalar(scale);parent.add(set);
- const housing=new THREE.Mesh(new RoundedBoxGeometry(.42,.36,.17,4,.028),crtCaseMat);
- housing.position.set(0,-.035,-.099);set.add(housing);
- const outline=roundedOutline(.416,.354,.033,-.035);
- outline.holes.push(new THREE.Path(roundedOutline(.326,.244,.027).getPoints(16)));
- const bezel=new THREE.Mesh(new THREE.ExtrudeGeometry(outline,{depth:.025,bevelEnabled:true,bevelSize:.003,bevelThickness:.003,bevelSegments:3,curveSegments:16}),crtTrimMat);
- bezel.position.z=-.022;set.add(bezel);
- const geo=new THREE.PlaneGeometry(.324,.242,24,18),pos=geo.attributes.position;
+ set.add(crtLoft([
+  [.286,.248,.037,-.024,-.252],[.306,.267,.041,-.024,-.248],
+  [.322,.284,.043,-.025,-.236],[.331,.292,.045,-.026,-.216],
+  [.347,.305,.046,-.028,-.173],[.376,.330,.045,-.031,-.104],
+  [.404,.350,.042,-.034,-.050],[.416,.356,.038,-.035,-.030],
+  [.420,.360,.036,-.035,-.018]
+ ],crtCaseMat));
+ const back=new THREE.Mesh(new THREE.ShapeGeometry(roundedOutline(.286,.248,.037,-.024),32),crtCaseMat);
+ back.rotation.y=Math.PI;back.position.z=-.252;set.add(back);
+ set.add(crtLoft([
+  [.420,.360,.036,-.035,-.019],[.421,.361,.036,-.035,-.012],
+  [.419,.359,.036,-.035,.002],[.414,.354,.035,-.035,.011],
+  [.405,.345,.034,-.035,.015],[.344,.263,.031,0,.015],
+  [.334,.253,.029,0,.012],[.326,.245,.027,0,.005],
+  [.326,.245,.027,0,-.012]
+ ],crtTrimMat));
+ const geo=new THREE.PlaneGeometry(.324,.242,80,60),pos=geo.attributes.position;
  for(let i=0;i<pos.count;i++){
   const x=pos.getX(i)/(.324/2),y=pos.getY(i)/(.242/2);
-  pos.setZ(i,.009+.009*Math.max(0,1-x*x)*Math.max(0,1-y*y));
+  pos.setZ(i,.007+.016*Math.max(0,1-x*x)*Math.max(0,1-y*y));
  }
  pos.needsUpdate=true;geo.computeVertexNormals();
  const face=new THREE.Mesh(geo,crtScreenMat);set.add(face);
+ const glassFace=new THREE.Mesh(geo,crtGlassMat);glassFace.position.z=.0008;glassFace.renderOrder=2;set.add(glassFace);
+ const badge=new THREE.Mesh(new THREE.PlaneGeometry(.144,.013),crtBadgeMat);
+ badge.position.set(0,.134,.016);set.add(badge);
+ const grille=new THREE.Mesh(new RoundedBoxGeometry(.222,.050,.008,5,.006),crtRecessMat);
+ grille.position.set(0,-.172,.014);set.add(grille);
+ const ribs=[];
+ for(let i=0;i<6;i++)ribs.push([0,-.191+i*.0075,.019,.207,.0019,.003]);
+ crtBatchBoxes(set,ribs,crtDetailMat);
  for(const x of [-.155,.155]){
-  const knob=new THREE.Mesh(new THREE.CylinderGeometry(.014,.014,.012,20),crtDetailMat);
-  knob.rotation.x=Math.PI/2;knob.position.set(x,-.175,.012);set.add(knob);
+  const collar=new THREE.Mesh(new THREE.TorusGeometry(.019,.0025,12,48),crtDetailMat);
+  collar.position.set(x,-.172,.018);set.add(collar);
+  const knobGeo=new THREE.CylinderGeometry(.0155,.0165,.014,64,2);
+  const kp=knobGeo.attributes.position;
+  for(let i=0;i<kp.count;i++){
+   const x=kp.getX(i),z=kp.getZ(i),a=Math.atan2(z,x),f=1+.035*Math.cos(a*32);
+   kp.setX(i,x*f);kp.setZ(i,z*f);
+  }
+  knobGeo.computeVertexNormals();
+  const knob=new THREE.Mesh(knobGeo,crtCaseMat);
+  knob.rotation.x=Math.PI/2;knob.position.set(x,-.172,.024);set.add(knob);
+  const tick=new THREE.Mesh(new RoundedBoxGeometry(.0025,.008,.0015,3,.0007),crtDetailMat);
+  tick.position.set(x,-.164,.032);set.add(tick);
  }
- for(let i=0;i<9;i++){
-  const vent=new THREE.Mesh(new THREE.BoxGeometry(.003,.023,.002),crtDetailMat);
-  vent.position.set((i-4)*.011,-.175,.008);set.add(vent);
+ const led=new THREE.Mesh(new THREE.SphereGeometry(.0038,20,12),crtLedMat);
+ led.position.set(.190,-.172,.017);set.add(led);
+ // Recessed cooling slots follow the taper on both sides.
+ const slots=[];
+ for(const side of [-1,1]){
+  const angle=side*(Math.PI/2+.20);
+  for(let i=0;i<8;i++){
+   slots.push([side*.181,-.105+i*.018,-.128,.066,.005,.003,angle]);
+  }
  }
+ crtBatchBoxes(set,slots,crtRecessMat);
  return {set,face};
 }
 // Expedition exterior hardware. All geometry is generated locally.
@@ -3652,6 +3757,8 @@ function updateRVVisual(dt){
   if(window.__wildlandMotorhomeLoaded)tvLight.position.set(-.882,2.199,.12);
   else tvLight.position.set(-.85,2.1,.45);
  }
+ crtLedMat.emissiveIntensity=s.tv?1.4:0;
+ crtLedMat.color.setHex(s.tv?0x9acc9c:0x243329);
  if(youtubeOverlay&&performance.now()-youtubeStartedAt>3500&&
    (s.tv!==6||s.tvYoutubeId!==youtubePlayingId))closeYoutube();
  if(cabinVideo&&s.tv!==5&&!cabinVideo.paused)cabinVideo.pause();
