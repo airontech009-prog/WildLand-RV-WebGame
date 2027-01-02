@@ -2010,7 +2010,7 @@ try {
  console.warn('Procedural PBR unavailable. Keeping existing game materials.',e);
 }
 
-const tvCanvas=document.createElement('canvas');tvCanvas.width=256;tvCanvas.height=144;
+const tvCanvas=document.createElement('canvas');tvCanvas.width=256;tvCanvas.height=192;
 const tvCtx=tvCanvas.getContext('2d'),tvTex=new THREE.CanvasTexture(tvCanvas);tvTex.colorSpace=THREE.SRGBColorSpace;
 let lastTvFrame=-1,lastTvChannel=-1,cabinVideo=null,cabinVideoUrl=null;
 let youtubeOverlay=null,youtubeStartedAt=0,youtubePlayingId='';
@@ -2035,11 +2035,11 @@ function showYoutube(id){
  if(!/^[A-Za-z0-9_-]{11}$/.test(id))return;
  closeYoutube();youtubePlayingId=id;youtubeStartedAt=performance.now();
  const box=document.createElement('div');
- box.style.cssText='position:fixed;left:0;top:0;width:640px;height:360px;transform-origin:0 0;visibility:hidden;z-index:3;background:#111';
+ box.style.cssText='position:fixed;left:0;top:0;width:640px;height:480px;transform-origin:0 0;visibility:hidden;z-index:3;background:#101714;overflow:hidden;border-radius:30px';
  const frame=document.createElement('iframe');frame.title='Cabin TV YouTube player';
  frame.src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&playsinline=1';
  frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';frame.allowFullscreen=true;
- frame.style.cssText='width:640px;height:360px;border:0;display:block';
+ frame.style.cssText='position:absolute;left:0;top:60px;width:640px;height:360px;border:0;display:block';
  box.append(frame);
  const crt=document.createElement('div');
  crt.style.cssText='position:absolute;inset:0;pointer-events:none;border-radius:13px;background:repeating-linear-gradient(0deg,#1112 0px,#1112 1px,transparent 2px,transparent 4px),radial-gradient(ellipse at center,transparent 52%,#090d0b70 100%);box-shadow:inset 0 0 18px #090d0b88';
@@ -2065,7 +2065,7 @@ function updateYoutubeScreen(){
   youtubeOverlay.style.visibility='hidden';return;
  }
  const w=screen.geometry.parameters.width/2,h=screen.geometry.parameters.height/2;
- const corners=[[-w,h],[w,h],[w,-h],[-w,-h]].map(([x,y])=>V(x,y,0).applyMatrix4(screen.matrixWorld).project(camera));
+ const corners=[[-w,h],[w,h],[w,-h],[-w,-h]].map(([x,y])=>V(x,y,.009).applyMatrix4(screen.matrixWorld).project(camera));
  if(corners.some(q=>q.z<=-1||q.z>=1)){youtubeOverlay.style.visibility='hidden';return}
  const pts=corners.map(q=>[(q.x+1)*innerWidth/2,(1-q.y)*innerHeight/2]);
  const [[x0,y0],[x1,y1],[x2,y2],[x3,y3]]=pts;
@@ -2074,7 +2074,7 @@ function updateYoutubeScreen(){
  if(Math.abs(den)<.01){youtubeOverlay.style.visibility='hidden';return}
  const g=(dx3*dy2-dx2*dy3)/den,k=(dx1*dy3-dx3*dy1)/den;
  const a=x1-x0+g*x1,b=x3-x0+k*x3,d=y1-y0+g*y1,e=y3-y0+k*y3;
- const m=[a/640,d/640,0,g/640,b/360,e/360,0,k/360,0,0,1,0,x0,y0,0,1];
+ const m=[a/640,d/640,0,g/640,b/480,e/480,0,k/480,0,0,1,0,x0,y0,0,1];
  youtubeOverlay.style.transform='matrix3d('+m.join(',')+')';
  youtubeOverlay.style.pointerEvents=document.pointerLockElement?'none':'auto';
  youtubeOverlay.style.visibility='visible';
@@ -2128,14 +2128,20 @@ function drawCabinTV(channel,t){
  const frame=Math.floor(t*12);
  if(frame===lastTvFrame&&channel===lastTvChannel)return;
  lastTvFrame=frame;lastTvChannel=channel;
- const c=tvCtx,w=256,h=144;
+ const c=tvCtx,w=256,h=192;
  if(channel===6){
   c.fillStyle='#172021';c.fillRect(0,0,w,h);c.fillStyle='#e4e9de';c.font='bold 16px sans-serif';
   c.fillText('YouTube selected',48,66);c.font='10px sans-serif';c.fillText('Interact to open player',69,87);
   drawCrtFilter(c,w,h,t);tvTex.needsUpdate=true;return;
  }
 
- if(channel===5&&cabinVideo?.readyState>=2){c.drawImage(cabinVideo,0,0,w,h);drawCrtFilter(c,w,h,t);tvTex.needsUpdate=true;return}
+ if(channel===5&&cabinVideo?.readyState>=2){
+  c.fillStyle='#101714';c.fillRect(0,0,w,h);
+  const scale=Math.min(w/(cabinVideo.videoWidth||w),h/(cabinVideo.videoHeight||h));
+  const vw=(cabinVideo.videoWidth||w)*scale,vh=(cabinVideo.videoHeight||h)*scale;
+  c.drawImage(cabinVideo,(w-vw)/2,(h-vh)/2,vw,vh);
+  drawCrtFilter(c,w,h,t);tvTex.needsUpdate=true;return;
+ }
  c.globalAlpha=1;
  c.fillStyle='#101819';c.fillRect(0,0,w,h);
  if(channel){
@@ -2151,11 +2157,52 @@ function drawCabinTV(channel,t){
   }
   c.globalAlpha=1;c.fillStyle='#ffffffcc';c.font='bold 11px monospace';c.fillText('WL '+channel,9,15);
  }
- drawCrtFilter(c,w,h,t);
+ if(channel)drawCrtFilter(c,w,h,t);
  tvTex.needsUpdate=true;
 }
 const tvMat=new THREE.MeshBasicMaterial({map:tvTex,color:0xffffff});
-let rvAssetRelease=null, importedTv=null, importedTvs=[], cabinBedroomDoor=null;
+let rvAssetRelease=null, importedTv=null, importedTvs=[], importedLampMaterials=[], cabinBedroomDoor=null;
+
+// A curved glass face, molded cabinet and controls for the cabin's CRT sets.
+function roundedOutline(w,h,r,cy=0){
+ const s=new THREE.Shape(),l=-w/2,b=cy-h/2,t=cy+h/2,q=w/2;
+ s.moveTo(l+r,b);s.lineTo(q-r,b);s.quadraticCurveTo(q,b,q,b+r);
+ s.lineTo(q,t-r);s.quadraticCurveTo(q,t,q-r,t);s.lineTo(l+r,t);
+ s.quadraticCurveTo(l,t,l,t-r);s.lineTo(l,b+r);s.quadraticCurveTo(l,b,l+r,b);
+ return s;
+}
+const crtCaseMat=new THREE.MeshPhysicalMaterial({color:0x252b2d,roughness:.48,metalness:.08,clearcoat:.25});
+const crtTrimMat=new THREE.MeshStandardMaterial({color:0x111719,roughness:.32,metalness:.20});
+const crtDetailMat=new THREE.MeshStandardMaterial({color:0x444c4c,roughness:.43,metalness:.35});
+const crtMaskCanvas=document.createElement('canvas');crtMaskCanvas.width=256;crtMaskCanvas.height=192;
+const crtMaskCtx=crtMaskCanvas.getContext('2d');crtMaskCtx.fillStyle='#000';crtMaskCtx.fillRect(0,0,256,192);
+crtMaskCtx.fillStyle='#fff';crtMaskCtx.beginPath();crtMaskCtx.roundRect(0,0,256,192,20);crtMaskCtx.fill();
+const crtScreenMat=tvMat.clone();crtScreenMat.alphaMap=new THREE.CanvasTexture(crtMaskCanvas);crtScreenMat.alphaTest=.5;
+function makeCabinCrt(parent,position,rotation,scale=1){
+ const set=new THREE.Group();set.position.copy(position);set.quaternion.copy(rotation);set.scale.setScalar(scale);parent.add(set);
+ const housing=new THREE.Mesh(new RoundedBoxGeometry(.42,.36,.17,4,.028),crtCaseMat);
+ housing.position.set(0,-.035,-.099);set.add(housing);
+ const outline=roundedOutline(.416,.354,.033,-.035);
+ outline.holes.push(new THREE.Path(roundedOutline(.326,.244,.027).getPoints(16)));
+ const bezel=new THREE.Mesh(new THREE.ExtrudeGeometry(outline,{depth:.025,bevelEnabled:true,bevelSize:.003,bevelThickness:.003,bevelSegments:3,curveSegments:16}),crtTrimMat);
+ bezel.position.z=-.022;set.add(bezel);
+ const geo=new THREE.PlaneGeometry(.324,.242,24,18),pos=geo.attributes.position;
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i)/(.324/2),y=pos.getY(i)/(.242/2);
+  pos.setZ(i,.009+.009*Math.max(0,1-x*x)*Math.max(0,1-y*y));
+ }
+ pos.needsUpdate=true;geo.computeVertexNormals();
+ const face=new THREE.Mesh(geo,crtScreenMat);set.add(face);
+ for(const x of [-.155,.155]){
+  const knob=new THREE.Mesh(new THREE.CylinderGeometry(.014,.014,.012,20),crtDetailMat);
+  knob.rotation.x=Math.PI/2;knob.position.set(x,-.175,.012);set.add(knob);
+ }
+ for(let i=0;i<9;i++){
+  const vent=new THREE.Mesh(new THREE.BoxGeometry(.003,.023,.002),crtDetailMat);
+  vent.position.set((i-4)*.011,-.175,.008);set.add(vent);
+ }
+ return {set,face};
+}
 // Expedition exterior hardware. All geometry is generated locally.
 const expeditionSteel=std(0x262b2b,{metalness:.72,roughness:.32});
 const cableSteel=std(0x737973,{metalness:.82,roughness:.36});
@@ -2187,6 +2234,21 @@ radioDisplay.position.set(-.035,.02,.052);radioConsole.add(radioDisplay);
 const fuseKnob=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.035,12),new THREE.MeshStandardMaterial({color:0x999b8c,metalness:.6}));
 fuseKnob.rotation.x=Math.PI/2;fuseKnob.position.set(.15,0,.065);radioConsole.add(fuseKnob);
 
+// The front fascia atlas contains four stacked lamp lenses.
+const headlightCanvas=document.createElement('canvas');headlightCanvas.width=headlightCanvas.height=1024;
+const headlightCtx=headlightCanvas.getContext('2d');
+headlightCtx.fillStyle='#000';headlightCtx.fillRect(0,0,1024,1024);
+headlightCtx.scale(1024/1200,1024/1200);
+for(const x of [45,360])for(const y of [1090,1117]){
+ headlightCtx.save();headlightCtx.beginPath();headlightCtx.roundRect(x,y,20,19,2);headlightCtx.clip();
+ const glow=headlightCtx.createRadialGradient(x+10,y+8,1,x+10,y+9,15);
+ glow.addColorStop(0,'#fffaf0');glow.addColorStop(.55,'#eee8d5');glow.addColorStop(1,'#887f6c');
+ headlightCtx.fillStyle=glow;headlightCtx.fillRect(x,y,20,19);
+ headlightCtx.fillStyle='#746b552a';for(let k=3;k<20;k+=3)headlightCtx.fillRect(x+k,y,1,19);
+ headlightCtx.restore();
+}
+const headlightEmission=new THREE.CanvasTexture(headlightCanvas);
+headlightEmission.flipY=false;headlightEmission.colorSpace=THREE.SRGBColorSpace;
 const roofBulbMat=new THREE.MeshStandardMaterial({color:0xffe5b2,emissive:0xffca79,emissiveIntensity:2});
 function buildVehicleEffects(){
  const steel=new THREE.MeshStandardMaterial({color:0x282d2b,metalness:.65,roughness:.38});
@@ -2213,7 +2275,8 @@ function bindMotorhomeModel(parent){
   if(!model)return;
   parent.remove(model);model=null;
   for(const group of articulationGroups)parent.remove(group);
-  articulationGroups=[];importedTv=null;importedTvs=[];cabinBedroomDoor=null;window.__wildlandMotorhomeLoaded=false;
+  articulationGroups=[];importedTv=null;importedTvs=[];
+  for(const m of importedLampMaterials)m.dispose();importedLampMaterials=[];cabinBedroomDoor=null;window.__wildlandMotorhomeLoaded=false;
   for(const [o,visible] of original.visibility)o.visible=visible;
   wheelRoot.visible=original.wheelVisible;
   wheelParts=original.wheels;doorPivot=original.door;steeringWheel=original.steering;
@@ -2294,32 +2357,25 @@ function bindMotorhomeModel(parent){
     parent.add(pivot);articulationGroups.push(pivot);pivot.updateWorldMatrix(true,false);
     pivot.attach(bedroom);cabinBedroomDoor=pivot;
    }
-   // Screen positions and axes follow the two screen faces in the bundled RV.
-   importedTv=addMesh(parent,new THREE.PlaneGeometry(.277,.215),tvMat,-.882,2.199,-.023,false);
-   importedTvs=[importedTv];articulationGroups.push(importedTv);
-   const frontTv=addMesh(parent,new THREE.PlaneGeometry(.275,.155),tvMat,.418,2.516,-3.772,false);
+   // Replace the imported sets with fitted CRT cabinets facing the cabin.
+   for(const name of ['tv1','tv2']){const old=nodes.get(name);if(old)old.visible=false}
+   const rearCrt=makeCabinCrt(parent,V(-.882,2.199,-.023),new THREE.Quaternion());
+   importedTv=rearCrt.face;importedTvs=[importedTv];articulationGroups.push(rearCrt.set);
    const tvRight=V(-.899,0,.439).normalize(),tvUp=V(0,1,0),tvNormal=V().crossVectors(tvRight,tvUp);
-   frontTv.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(tvRight,tvUp,tvNormal));
-   importedTvs.push(frontTv);articulationGroups.push(frontTv);
-   // Project lamp lenses onto the actual nose of the imported model.
-   const nose=[];source.traverse(o=>{if(o.isMesh&&/^rvmainrvmain0$/.test(norm(o)))nose.push(o)});
-   if(nose.length){
-    const lamps=new THREE.Group();parent.add(lamps);articulationGroups.push(lamps);
-    const invParent=parent.matrixWorld.clone().invert(),ray=new THREE.Raycaster();
-    for(const side of [-1,1])for(const y of [1.18,.94]){
-     const origin=parent.localToWorld(V(side*.94,y,-8));
-     const dir=V(0,0,1).transformDirection(parent.matrixWorld);
-     ray.set(origin,dir);
-     const hit=ray.intersectObjects(nose,false)[0];if(!hit||!hit.face)continue;
-     const transform=new THREE.Matrix4().multiplyMatrices(invParent,hit.object.matrixWorld);
-     const normal=hit.face.normal.clone().applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(transform)).normalize();
-     if(normal.z>-.25)continue;
-     const point=parent.worldToLocal(hit.point.clone()).addScaledVector(normal,.006);
-     const lens=addMesh(lamps,new THREE.PlaneGeometry(.24,.13),lampLensMat,point.x,point.y,point.z,false);
-     lens.quaternion.setFromUnitVectors(V(0,0,1),normal);
-     if(y===1.18)headLights[side<0?0:1].position.copy(point).addScaledVector(normal,.018);
-    }
-   }
+   const tvRotation=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(tvRight,tvUp,tvNormal));
+   const frontCrt=makeCabinCrt(parent,V(.418,2.516,-3.772),tvRotation,.83);
+   importedTvs.push(frontCrt.face);articulationGroups.push(frontCrt.set);
+   // Illuminate the source model's headlamp lenses through its own UVs.
+   // This keeps the light on the curved bodywork with no floating panels.
+   source.traverse(o=>{
+    if(!o.isMesh||!/^rvmainrvmain0$/.test(norm(o)))return;
+    const cloneLamp=m=>{
+     const copy=m.clone();copy.emissive=new THREE.Color(0xfff2d8);
+     copy.emissiveMap=headlightEmission;copy.emissiveIntensity=0;importedLampMaterials.push(copy);return copy;
+    };
+    o.material=Array.isArray(o.material)?o.material.map(cloneLamp):cloneLamp(o.material);
+   });
+   for(let i=0;i<headLights.length;i++)headLights[i].position.set(i?.93:-.91,.85,-5.12);
   for(const [o] of original.visibility){
    if(o!==awningGroup&&!jackGroups.includes(o)&&!o.isLight&&o.type!=='Object3D')o.visible=false;
   }
@@ -4852,7 +4908,7 @@ function createShafts(){
   headMat.uniforms.uPower.value=.035*(.35+fogLevel*1.8)*(night>.12?1:.55);
   heads.forEach((b,i)=>{
    b.visible=enabled;if(!enabled)return;
-   const start=rvRoot.localToWorld(V(i? .92:-.92,1.19,-5.10));
+   const start=rvRoot.localToWorld(window.__wildlandMotorhomeLoaded?V(i?.93:-.91,.85,-5.12):V(i?.92:-.92,1.19,-5.10));
    const dir=V(i?-.008:.008,-.045,-1).normalize().applyQuaternion(rvRoot.quaternion);
    b.position.copy(start).addScaledVector(dir,10);
    b.quaternion.setFromUnitVectors(V(0,1,0),dir.clone().negate());
@@ -5782,6 +5838,7 @@ function updatePlayerLights(){
  if(imported)sofaPlatform.position.set(.12,1.24,-2.24);
  else sofaPlatform.position.set(.28,1.20,1.08);
  lampLensMat.emissiveIntensity=rvState.lights?1.1:0;
+ for(const mat of importedLampMaterials)mat.emissiveIntensity=rvState.lights?(rvState.highBeam?5:3.5):0;
  lensGroup.visible=!imported;
  const p=people[active],on=headFlash&&p.mode!=='drive'&&p.mode!=='sleep';
  torchModel.visible=on;torchLight.intensity=on?95:0;
